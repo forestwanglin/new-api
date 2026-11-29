@@ -6,16 +6,14 @@ import { PublicLayout } from '@/components/layout'
 import { InvitationPage } from '@/features/invitation'
 import { SubscriptionsCustomFooter } from '@/features/subscriptions-custom/footer'
 import { SupportDialog } from '@/features/subscriptions-custom/support-dialog'
-import { useAuthStore } from '@/stores/auth-store'
 
 export const Route = createFileRoute('/invite/')({
   validateSearch: z.object({
     aff: z.string().max(64).optional().catch(undefined),
     ref: z.string().max(64).optional().catch(undefined),
   }),
-  beforeLoad: () => {
-    const { auth } = useAuthStore.getState()
-    if (!auth.user) {
+  beforeLoad: ({ search }) => {
+    if (search.aff || search.ref) {
       throw redirect({ to: '/model' })
     }
   },
