@@ -43,15 +43,22 @@ import { SubscriptionTime } from './current-subscription'
 import { formatRemainingDuration } from './format-duration'
 import type { PublicSubscriptionPlan } from './plans'
 
+// Status tones: active = green, paused = yellow, failures = red, ended/cancelled = neutral.
 const statusToneClasses: Record<string, string> = {
   active: 'border-success/35 bg-success/10 text-success',
-  paused: 'border-warning/35 bg-warning/10 text-warning',
+  paused:
+    'border-yellow-500/40 bg-yellow-500/10 text-yellow-700 dark:border-yellow-400/40 dark:bg-yellow-400/10 dark:text-yellow-300',
+  error: 'border-destructive/30 bg-destructive/10 text-destructive',
+  failed: 'border-destructive/30 bg-destructive/10 text-destructive',
+  invalid: 'border-destructive/30 bg-destructive/10 text-destructive',
   expired: 'border-border bg-muted text-muted-foreground',
-  cancelled: 'border-destructive/30 bg-destructive/10 text-destructive',
+  cancelled: 'border-border bg-muted text-muted-foreground',
 }
 
+const neutralStatusTone = statusToneClasses.expired
+
 function statusToneClass(status: string) {
-  return statusToneClasses[status] ?? statusToneClasses.expired
+  return statusToneClasses[status] ?? neutralStatusTone
 }
 
 export function SubscriptionSchedule(props: {

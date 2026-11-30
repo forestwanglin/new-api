@@ -82,6 +82,21 @@ const self = {
   ],
 }
 afterEach(() => useAuthStore.getState().auth.reset())
+
+function badgeTone(className: string) {
+  if (className.includes('text-success')) return 'success'
+  if (className.includes('text-yellow-700')) return 'yellow'
+  if (className.includes('text-destructive')) return 'destructive'
+  return 'neutral'
+}
+
+function badgeTones(badges: NodeListOf<Element>) {
+  return [...badges].map((badge) => ({
+    label: badge.textContent,
+    tone: badgeTone(badge.className),
+  }))
+}
+
 async function renderPage() {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'buyer', role: 1 })
   const client = new QueryClient({
@@ -135,22 +150,12 @@ it('shows purchased snapshot identity and exact backend expiry, preserving the p
   // The remaining duration appears both in the expiry stat card and the schedule.
   expect(screen.getAllByText('30 days').length).toBeGreaterThan(0)
   // Status cells are toned per state instead of rendering plain grey text.
-  const card = document
-    .querySelector('.subscription-schedule-card')
-    ?.querySelectorAll('[data-slot="badge"]')
-  const statusTones = Array.from(card ?? []).map((badge) => ({
-    label: badge.textContent,
-    tone: badge.className.includes('text-success')
-      ? 'success'
-      : badge.className.includes('text-warning')
-        ? 'warning'
-        : badge.className.includes('text-destructive')
-          ? 'destructive'
-          : 'muted',
-  }))
-  expect(statusTones).toEqual([
+  const badges = document.querySelectorAll(
+    '.subscription-schedule-card [data-slot="badge"]'
+  )
+  expect(badgeTones(badges)).toEqual([
     { label: 'Active', tone: 'success' },
-    { label: 'Paused', tone: 'warning' },
+    { label: 'Paused', tone: 'yellow' },
   ])
 })
 it('links both shortcuts to the top subscription tabs and keeps automatic renewal disabled and unchecked', async () => {
