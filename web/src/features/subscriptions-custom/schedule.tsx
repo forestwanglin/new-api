@@ -30,7 +30,6 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { toIntlLocale } from '@/i18n/languages'
-import { formatNumber } from '@/lib/format'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -40,25 +39,8 @@ import {
   type CustomSubscription,
 } from './api'
 import { SubscriptionTime } from './current-subscription'
+import { formatRemainingDuration } from './format-duration'
 import type { PublicSubscriptionPlan } from './plans'
-
-function formatRemainingDuration(
-  durationMs: string,
-  locale: Parameters<typeof formatNumber>[1],
-  t: (key: string) => string
-) {
-  const totalMinutes = BigInt(durationMs) / 60000n
-  const days = totalMinutes / 1440n
-  const hours = (totalMinutes % 1440n) / 60n
-  const minutes = totalMinutes % 60n
-  const parts = [
-    days > 0n && `${formatNumber(days, locale)} ${t('days')}`,
-    hours > 0n && `${formatNumber(hours, locale)} ${t('hours')}`,
-    minutes > 0n && `${formatNumber(minutes, locale)} ${t('minutes')}`,
-  ].filter(Boolean)
-
-  return parts.length > 0 ? parts.join(' ') : `0 ${t('minutes')}`
-}
 
 export function SubscriptionSchedule(props: {
   plans: PublicSubscriptionPlan[]
@@ -129,8 +111,11 @@ export function SubscriptionSchedule(props: {
   ]
 
   return (
-    <section className='sub-card'>
-      <h2>{t('My subscription and entitlement schedule')}</h2>
+    <section
+      className='account-card subscription-schedule-card'
+      aria-labelledby='subscription-schedule-title'
+    >
+      <h2 id='subscription-schedule-title'>{t('Subscription plans')}</h2>
       <p>
         {t(
           'Higher priority subscriptions activate first. Lower priority time is paused and retained; equal priorities follow payment time.'
@@ -154,7 +139,7 @@ export function SubscriptionSchedule(props: {
             data={paginatedRows}
             columns={columns}
             getRowKey={(row) => row.id}
-            tableClassName='min-w-[760px]'
+            tableClassName='min-w-[640px]'
           />
           <div className='sub-schedule-pagination'>
             <DataTablePagination table={table} />

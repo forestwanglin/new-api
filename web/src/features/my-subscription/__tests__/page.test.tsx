@@ -33,9 +33,7 @@ import { MySubscription } from '..'
 
 vi.mock('@/components/layout', () => ({
   SectionPageLayout: Object.assign(
-    ({ children }: { children: React.ReactNode }) => (
-      <main>{children}</main>
-    ),
+    ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
     {
       Title: ({ children }: { children: React.ReactNode }) => (
         <h1>{children}</h1>
@@ -105,23 +103,37 @@ it('shows purchased snapshot identity and exact backend expiry, preserving the p
     data: { success: true, data: self },
   })
   await renderPage()
-  const card = await screen.findByRole('region', { name: 'My subscription' })
+  // Stat cards: current plan, service expiry, billing cycle, auto renewal.
+  await waitFor(() => {
+    expect(
+      document.querySelector('.subscription-stats')?.textContent
+    ).toContain(active.plan_title)
+  })
+  const stats = document.querySelector('.subscription-stats')
+  expect(stats).not.toBeNull()
+  const statCards = stats?.querySelectorAll('.subscription-stat-card')
+  expect(statCards).toHaveLength(4)
+  expect(statCards?.[0].textContent).toContain(active.plan_title)
+  expect(statCards?.[0].textContent).toContain('Active')
+  const expiryTime = statCards?.[1].querySelector('time')
+  expect(expiryTime).toHaveAttribute('datetime', '2026-12-14T00:00:37.000Z')
+  expect(statCards?.[1].textContent).toContain('30 days')
+  expect(statCards?.[2].textContent).toContain('Monthly')
+  expect(statCards?.[2].textContent).toContain('Active since')
+  expect(statCards?.[3].textContent).toContain('Not available yet')
+  // Renewal card.
+  const renewalCard = document.querySelector('.subscription-renewal-card')
+  expect(renewalCard).not.toBeNull()
+  expect(renewalCard?.textContent).toContain(active.plan_title)
+  expect(renewalCard?.textContent).toContain('Payment method')
+  expect(renewalCard?.textContent).toContain('Activation status')
+  // Schedule card.
   expect(
-    await within(card).findByRole('heading', { name: active.plan_title })
-  ).toBeVisible()
-  const expiry = within(card).getByText('Service expires').closest('div')
-  expect(expiry?.querySelector('time')).toHaveAttribute(
-    'datetime',
-    '2026-12-14T00:00:37.000Z'
-  )
-  expect(expiry?.textContent).toContain(':37')
-  expect(
-    screen.getByRole('heading', {
-      name: 'My subscription and entitlement schedule',
-    })
+    screen.getByRole('heading', { name: 'Subscription plans' })
   ).toBeVisible()
   expect(screen.getByText('Paused purchased plan')).toBeVisible()
-  expect(screen.getByText('Remaining service: 2,592,000 seconds')).toBeVisible()
+  // The remaining duration appears both in the expiry stat card and the schedule.
+  expect(screen.getAllByText('30 days').length).toBeGreaterThan(0)
 })
 it('links both shortcuts to the top subscription tabs and keeps automatic renewal disabled and unchecked', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
@@ -149,14 +161,17 @@ it('removes the previous viewer subscription while another viewer request is pen
     .mockResolvedValueOnce({ data: { success: true, data: self } })
     .mockImplementation(() => new Promise(() => {}))
   await renderPage()
-  expect(
-    await screen.findByRole('heading', { name: active.plan_title })
-  ).toBeVisible()
-  await act(async () =>
+  await waitFor(() => {
+    expect(screen.getAllByText(active.plan_title).length).toBeGreaterThan(0)
+  })
+  // Sync act: an async act would wait on the never-settling refetch and hang.
+  act(() => {
     useAuthStore.getState().auth.setUser({ id: 2, username: 'other', role: 1 })
-  )
-  expect(screen.queryByText(active.plan_title)).not.toBeInTheDocument()
-  expect(screen.queryByText('Paused purchased plan')).not.toBeInTheDocument()
+  })
+  await waitFor(() => {
+    expect(screen.queryByText(active.plan_title)).not.toBeInTheDocument()
+    expect(screen.queryByText('Paused purchased plan')).not.toBeInTheDocument()
+  })
 })
 it('shows no active subscription and no epoch date for an empty account', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
@@ -173,11 +188,9 @@ it('shows no active subscription and no epoch date for an empty account', async 
   expect(
     await screen.findByText('No purchased subscriptions yet')
   ).toBeVisible()
-  expect(
-    within(screen.getByRole('region', { name: 'My subscription' })).getByText(
-      'No active subscription'
-    )
-  ).toBeVisible()
+  expect(screen.getAllByText('No active subscription').length).toBeGreaterThan(
+    0
+  )
   expect(document.querySelector('time')).toBeNull()
 })
 it('renders the schedule pagination below the schedule card', async () => {
@@ -203,9 +216,9 @@ it('renders the schedule pagination below the schedule card', async () => {
   await waitFor(
     () => {
       const heading = screen.getByRole('heading', {
-        name: 'My subscription and entitlement schedule',
+        name: 'Subscription plans',
       })
-      const card = heading.closest('.sub-card')
+      const card = heading.closest('.subscription-schedule-card')
       expect(card).not.toBeNull()
       expect(
         within(card as HTMLElement).getByRole('button', {
@@ -217,7 +230,5 @@ it('renders the schedule pagination below the schedule card', async () => {
   )
   const pagination = document.querySelector('.sub-schedule-pagination')
   expect(pagination).not.toBeNull()
-  expect(
-    pagination?.querySelector("[data-slot='table-container']")
-  ).toBeNull()
+  expect(pagination?.querySelector("[data-slot='table-container']")).toBeNull()
 })
