@@ -134,6 +134,24 @@ it('shows purchased snapshot identity and exact backend expiry, preserving the p
   expect(screen.getByText('Paused purchased plan')).toBeVisible()
   // The remaining duration appears both in the expiry stat card and the schedule.
   expect(screen.getAllByText('30 days').length).toBeGreaterThan(0)
+  // Status cells are toned per state instead of rendering plain grey text.
+  const card = document
+    .querySelector('.subscription-schedule-card')
+    ?.querySelectorAll('[data-slot="badge"]')
+  const statusTones = Array.from(card ?? []).map((badge) => ({
+    label: badge.textContent,
+    tone: badge.className.includes('text-success')
+      ? 'success'
+      : badge.className.includes('text-warning')
+        ? 'warning'
+        : badge.className.includes('text-destructive')
+          ? 'destructive'
+          : 'muted',
+  }))
+  expect(statusTones).toEqual([
+    { label: 'Active', tone: 'success' },
+    { label: 'Paused', tone: 'warning' },
+  ])
 })
 it('links both shortcuts to the top subscription tabs and keeps automatic renewal disabled and unchecked', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({

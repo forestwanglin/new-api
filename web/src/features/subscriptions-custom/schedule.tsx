@@ -29,6 +29,7 @@ import {
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
+import { Badge } from '@/components/ui/badge'
 import { toIntlLocale } from '@/i18n/languages'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
@@ -41,6 +42,17 @@ import {
 import { SubscriptionTime } from './current-subscription'
 import { formatRemainingDuration } from './format-duration'
 import type { PublicSubscriptionPlan } from './plans'
+
+const statusToneClasses: Record<string, string> = {
+  active: 'border-success/35 bg-success/10 text-success',
+  paused: 'border-warning/35 bg-warning/10 text-warning',
+  expired: 'border-border bg-muted text-muted-foreground',
+  cancelled: 'border-destructive/30 bg-destructive/10 text-destructive',
+}
+
+function statusToneClass(status: string) {
+  return statusToneClasses[status] ?? statusToneClasses.expired
+}
 
 export function SubscriptionSchedule(props: {
   plans: PublicSubscriptionPlan[]
@@ -81,7 +93,14 @@ export function SubscriptionSchedule(props: {
     {
       id: 'status',
       header: t('Status'),
-      cell: (subscription) => statusLabels[subscription.status],
+      cell: (subscription) => (
+        <Badge
+          variant='outline'
+          className={statusToneClass(subscription.status)}
+        >
+          {statusLabels[subscription.status] ?? subscription.status}
+        </Badge>
+      ),
     },
     {
       id: 'active',
