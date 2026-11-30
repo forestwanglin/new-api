@@ -110,13 +110,17 @@ export function SubscriptionSchedule(props: {
       ),
     },
     {
-      id: 'active',
-      header: t('Activation / expiry'),
+      id: 'active_since',
+      header: t('Active since'),
       cell: (subscription) => (
-        <>
-          <SubscriptionTime value={subscription.active_since_at} /> /{' '}
-          <SubscriptionTime value={subscription.active_until_at} />
-        </>
+        <SubscriptionTime value={subscription.active_since_at} />
+      ),
+    },
+    {
+      id: 'active_until',
+      header: t('Expires at'),
+      cell: (subscription) => (
+        <SubscriptionTime value={subscription.active_until_at} />
       ),
     },
     {

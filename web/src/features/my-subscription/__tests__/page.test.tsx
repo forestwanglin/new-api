@@ -149,6 +149,18 @@ it('shows purchased snapshot identity and exact backend expiry, preserving the p
   expect(screen.getByText('Paused purchased plan')).toBeVisible()
   // The remaining duration appears both in the expiry stat card and the schedule.
   expect(screen.getAllByText('30 days').length).toBeGreaterThan(0)
+  // Activation and expiry are separate columns so both timestamps stay readable.
+  const headers = [
+    ...document.querySelectorAll('.subscription-schedule-card thead th'),
+  ].map((header) => header.textContent?.trim())
+  expect(headers).toEqual([
+    'Subscription plan',
+    'Status',
+    'Active since',
+    'Expires at',
+    'Priority',
+    'Remaining service',
+  ])
   // Status cells are toned per state instead of rendering plain grey text.
   const badges = document.querySelectorAll(
     '.subscription-schedule-card [data-slot="badge"]'
