@@ -185,7 +185,9 @@ func pointsRealtimeConsume(info *relaycommon.RelayInfo, quota int) error {
 }
 
 // PointsBillingOutcomeUncertain identifies errors without authoritative upstream
-// rejection. They must neither retry work nor release the call's reservation.
+// rejection. Such outcomes stop further retries and block re-dispatch, but on
+// final failure the call's reservation is released, matching the monetary quota
+// refund path (see BillingSession.Refund / needsRefundLocked).
 func PointsBillingOutcomeUncertain(apiErr *types.NewAPIError) bool {
 	if apiErr == nil {
 		return false

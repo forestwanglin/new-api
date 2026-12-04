@@ -1803,8 +1803,8 @@ func TestPointsSelectedChannelAdmissionAndRetry(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 20, call.ChannelID)
 
-	// An uncertain LastError alone blocks even same-route dispatch and retains
-	// funds; callers need not first set the explicit preservation flag.
+	// An uncertain LastError still blocks same-route re-dispatch, but on refund
+	// the hold is released, matching the monetary quota refund path.
 	ctx.Set("channel_id", 20)
 	info.LastError = types.NewError(fmt.Errorf("connection outcome unknown"), types.ErrorCodeDoRequestFailed)
 	require.NotNil(t, PrepareTieredBillingForSelectedGroup(ctx, info))
@@ -1812,7 +1812,8 @@ func TestPointsSelectedChannelAdmissionAndRetry(t *testing.T) {
 	require.NotNil(t, PrepareTieredBillingForSelectedGroup(ctx, info))
 	info.Billing.Refund(ctx)
 	require.NoError(t, db.First(&accounts[1], accounts[1].Id).Error)
-	assert.EqualValues(t, 12, accounts[1].FrozenPoints)
+	assert.EqualValues(t, 0, accounts[1].FrozenPoints, "refund releases the uncertain call's hold")
+	assert.EqualValues(t, 100, accounts[1].AvailablePoints)
 	PreserveUncertainPointsBilling(info)
 	require.NotNil(t, PrepareTieredBillingForSelectedGroup(ctx, info))
 	uncertain := types.NewError(fmt.Errorf("connection outcome unknown"), types.ErrorCodeDoRequestFailed)
@@ -1821,5 +1822,6 @@ func TestPointsSelectedChannelAdmissionAndRetry(t *testing.T) {
 	assert.Equal(t, "uncertain_upstream_outcome", decision.Reason)
 	info.Billing.Refund(ctx)
 	require.NoError(t, db.First(&accounts[1], accounts[1].Id).Error)
-	assert.EqualValues(t, 12, accounts[1].FrozenPoints, "unknown upstream outcome retains its original hold")
+	assert.EqualValues(t, 0, accounts[1].FrozenPoints, "unknown upstream outcome releases its hold like a quota refund")
+	assert.EqualValues(t, 100, accounts[1].AvailablePoints)
 }

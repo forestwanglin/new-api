@@ -99,7 +99,8 @@ func (s *BillingSession) Settle(actualQuota int) error {
 func (s *BillingSession) Refund(c *gin.Context) {
 	s.mu.Lock()
 	if s.pointsMode {
-		if !s.settled && !s.refunded && !s.pointsObserved && !s.pointsUncertain {
+		// 与金额退款一致：请求失败即释放本调用的积分冻结，不再因上游结果不确定而保留。
+		if !s.settled && !s.refunded && !s.pointsObserved {
 			if err := s.pointsSettle(0, true); err != nil {
 				logger.LogError(c, common.LogText("points refund pending: %s", err.Error()))
 			} else {
@@ -159,7 +160,8 @@ func (s *BillingSession) NeedsRefund() bool {
 
 func (s *BillingSession) needsRefundLocked() bool {
 	if s.pointsMode {
-		return !s.settled && !s.refunded && !s.freePoints && !s.pointsObserved && !s.pointsUncertain
+		// 与金额一致：只要未结算、未退款且未观测到实际用量，失败即可释放冻结。
+		return !s.settled && !s.refunded && !s.freePoints && !s.pointsObserved
 	}
 	if s.settled || s.refunded || s.fundingSettled {
 		// fundingSettled 时资金来源已提交结算，不能再退预扣费

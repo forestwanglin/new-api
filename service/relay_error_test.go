@@ -299,7 +299,7 @@ func TestPluginCredentialNeedsLoginKeepsPointsRefundable(t *testing.T) {
 	assert.False(t, ShouldDisableChannel(apiErr), "keep the plugin's login-specific disabling reason")
 }
 
-func TestPointsUncertainOutcomeRetainsHoldAndStopsRetry(t *testing.T) {
+func TestPointsUncertainOutcomeStopsRetryButReleasesHold(t *testing.T) {
 	for _, code := range []types.ErrorCode{types.ErrorCodeDoRequestFailed, types.ErrorCodeReadResponseBodyFailed, types.ErrorCodeBadResponse, types.ErrorCodeBadResponseBody, types.ErrorCodeEmptyResponse, types.ErrorCodeAwsInvokeError, types.ErrorCodeChannelResponseTimeExceeded} {
 		t.Run(string(code), func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -311,10 +311,9 @@ func TestPointsUncertainOutcomeRetainsHoldAndStopsRetry(t *testing.T) {
 			decision := DecideRelayRetry(c, apiErr, 3)
 			assert.Equal(t, "stop", decision.Action)
 			assert.Equal(t, "uncertain_upstream_outcome", decision.Reason)
-			assert.False(t, s.NeedsRefund())
-			// No DB fixture: accidental release would attempt financial SQL.
-			s.Refund(c)
-			assert.False(t, s.refunded)
+			// 与金额退款一致：上游结果不确定不再保留冻结，失败即可退款释放。
+			// 实际释放由带 DB fixture 的 text_quota_test.go 验证；此处无 DB，不能调 Refund。
+			assert.True(t, s.NeedsRefund())
 			assert.True(t, c.GetBool("points_upstream_uncertain"))
 			meta, ok := info.PointsBillingMetadata.(*model.PointBillingMetadata)
 			require.True(t, ok)
