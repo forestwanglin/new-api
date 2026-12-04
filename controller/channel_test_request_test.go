@@ -120,6 +120,12 @@ func TestChannelTestOpenAIChatCompatibility(t *testing.T) {
 
 func TestOpenAIChatSamplingCompatibility(t *testing.T) {
 	const sampling = `{"temperature":0.2,"top_p":0.8,"logprobs":true,"top_logprobs":5}`
+	// The zhongke fork strips reasoning_effort:"none" on the plain passthrough path
+	// (upstreams like kimi-k3 do not honor "none", so falling back to the default is
+	// preferred). Cases below that set effort "none" explicitly -- without a nested
+	// reasoning field, effort suffix, or conversion -- therefore expect no
+	// reasoning_effort in the output. "none" originating from a suffix/modifier/nested
+	// reasoning goes through the conversion path (renderReasoning) and is preserved.
 	for _, tt := range []struct {
 		name       string
 		model      string
@@ -132,12 +138,12 @@ func TestOpenAIChatSamplingCompatibility(t *testing.T) {
 		wantRole   string
 		wantParams string
 	}{
-		{name: "GPT5.1 explicit none", model: "gpt-5.1", effort: "none", wantEffort: "none", wantRole: "developer", wantParams: sampling},
+		{name: "GPT5.1 explicit none", model: "gpt-5.1", effort: "none", wantRole: "developer", wantParams: sampling},
 		{name: "GPT5.2 default none", model: "gpt-5.2", wantRole: "developer", wantParams: sampling},
 		{name: "GPT5.2 dated snapshot", model: "gpt-5.2-2025-12-11", wantRole: "developer", wantParams: sampling},
 		{name: "GPT5.4 reasoning", model: "gpt-5.4", effort: "high", wantEffort: "high", wantRole: "developer", wantParams: `{}`},
-		{name: "GPT5.4 snapshot none", model: "gpt-5.4-2026-03-05", effort: "none", wantEffort: "none", wantRole: "developer", wantParams: sampling},
-		{name: "explicit zero values", model: "gpt-5.4", effort: "none", zeroValues: true, wantEffort: "none", wantRole: "developer", wantParams: `{"temperature":0,"top_p":0,"logprobs":false}`},
+		{name: "GPT5.4 snapshot none", model: "gpt-5.4-2026-03-05", effort: "none", wantRole: "developer", wantParams: sampling},
+		{name: "explicit zero values", model: "gpt-5.4", effort: "none", zeroValues: true, wantRole: "developer", wantParams: `{"temperature":0,"top_p":0,"logprobs":false}`},
 		{name: "GPT5 original", model: "gpt-5", wantRole: "developer", wantParams: `{}`},
 		{name: "GPT5.6 existing policy", model: "gpt-5.6-luna", wantRole: "developer", wantParams: `{}`},
 		{name: "pro variant", model: "gpt-5.2-pro-2025-12-11", wantRole: "developer", wantParams: `{}`},
@@ -150,7 +156,7 @@ func TestOpenAIChatSamplingCompatibility(t *testing.T) {
 		{name: "GPT6 luna effort drops sampling", model: "gpt-6-luna-high", wantModel: "gpt-6-luna", wantEffort: "high", wantRole: "developer", wantParams: `{}`},
 		{name: "GPT6.1 sol drops sampling", model: "gpt-6.1-sol", wantRole: "developer", wantParams: `{}`},
 		{name: "GPT6.1 terra default drops sampling", model: "gpt-6.1-terra", wantRole: "developer", wantParams: `{}`},
-		{name: "GPT6.1 terra none keeps sampling", model: "gpt-6.1-terra", effort: "none", wantEffort: "none", wantRole: "developer", wantParams: sampling},
+		{name: "GPT6.1 terra none keeps sampling", model: "gpt-6.1-terra", effort: "none", wantRole: "developer", wantParams: sampling},
 		{name: "GPT6.2 sol drops sampling", model: "gpt-6.2-sol", wantRole: "developer", wantParams: `{}`},
 		{name: "none effort suffix", model: "gpt-5.2-none", wantModel: "gpt-5.2", wantEffort: "none", wantRole: "developer", wantParams: sampling},
 		{name: "modifier overrides explicit effort", model: "gpt-5.2@thinking:off", effort: "high", wantModel: "gpt-5.2", wantEffort: "none", wantRole: "developer", wantParams: sampling},
