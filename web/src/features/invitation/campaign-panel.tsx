@@ -27,6 +27,7 @@ import { formatPoints, type Campaign, type getSummary } from './api'
 import { CampaignRules } from './campaign-rules'
 import {
   campaignTiers,
+  hasSingleRate,
   invitationTime,
   rateText,
   tierColorProgress,
@@ -47,6 +48,7 @@ export function CampaignPanel(props: {
   const pointName = usePointName()
   const campaign = props.campaign
   const tiers = campaign ? campaignTiers(campaign) : []
+  const singleRate = hasSingleRate(tiers)
   const effective = BigInt(props.summary?.effective_friends ?? '0')
   const current =
     tiers.filter((tier) => effective >= BigInt(tier.min_effective_friends))
@@ -94,7 +96,9 @@ export function CampaignPanel(props: {
           <h2>
             {campaign ? (
               <>
-                {t('Friends subscribe, earn up to ')}
+                {singleRate
+                  ? t('Friends subscribe, earn ')
+                  : t('Friends subscribe, earn up to ')}
                 <span className='iv-rate-highlight'>
                   {rateText(Math.max(...tiers.map((tier) => tier.rate_bps)))}
                 </span>

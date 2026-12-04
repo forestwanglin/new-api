@@ -34,7 +34,13 @@ import {
 import { usePointName } from '@/features/points/lib/point-name-context'
 
 import { getLatestCampaigns } from './api'
-import { campaignTiers, invitationTime, rateText, tierLabel } from './display'
+import {
+  campaignTiers,
+  hasSingleRate,
+  invitationTime,
+  rateText,
+  tierLabel,
+} from './display'
 
 export function ActivityDialog(props: {
   open: boolean
@@ -89,6 +95,10 @@ export function ActivityDialog(props: {
               <TableBody>
                 {query.data.items.map((campaign) => {
                   const tiers = campaignTiers(campaign)
+                  const singleRate = hasSingleRate(tiers)
+                  const maxRate = rateText(
+                    Math.max(...tiers.map((tier) => tier.rate_bps))
+                  )
                   return (
                     <TableRow key={campaign.id}>
                       <TableCell>
@@ -97,11 +107,9 @@ export function ActivityDialog(props: {
                         </span>
                         <span className='iv-list-name'>{campaign.name}</span>
                         <strong className='iv-list-title-rate'>
-                          {t('Up to {{rate}} reward', {
-                            rate: rateText(
-                              Math.max(...tiers.map((tier) => tier.rate_bps))
-                            ),
-                          })}
+                          {singleRate
+                            ? t('Reward {{rate}}', { rate: maxRate })
+                            : t('Up to {{rate}} reward', { rate: maxRate })}
                         </strong>
                         <p className='iv-list-summary'>
                           {t(

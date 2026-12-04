@@ -119,6 +119,49 @@ it('all activities opens a dialog with actual tiers and closes with Escape', asy
   expect(screen.getByRole('button', { name: 'All activities' })).toHaveFocus()
 })
 
+it('drops the highest-rate qualifier when the activity has a single reward rate', async () => {
+  const singleTier = {
+    ...campaign,
+    tiers: [{ min_effective_friends: 0, rate_bps: 375 }],
+  }
+  vi.mocked(api.get).mockImplementation(async (url) => ({
+    data: {
+      success: true,
+      data: url.endsWith('/current')
+        ? singleTier
+        : { page: 1, page_size: 20, total: '1', items: [singleTier] },
+    },
+  }))
+  mount()
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Friends subscribe, earn 3.75%',
+    })
+  ).toBeVisible()
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'All activities' })
+  )
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText('Reward 3.75%')).toBeVisible()
+  expect(within(dialog).queryByText(/Up to/)).not.toBeInTheDocument()
+})
+
+it('keeps the highest-rate qualifier when the activity has multiple reward rates', async () => {
+  mount()
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Friends subscribe, earn up to 8.25%',
+    })
+  ).toBeVisible()
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'All activities' })
+  )
+  const dialog = await screen.findByRole('dialog')
+  expect(
+    await within(dialog).findByText('Up to 8.25% reward')
+  ).toBeVisible()
+})
+
 it('reads every public page before choosing the latest ten activities', async () => {
   const { getLatestCampaigns } = await import('../api')
   const first = Array.from({ length: 20 }, (_, index) => ({

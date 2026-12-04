@@ -9,6 +9,9 @@ export function campaignTiers(campaign: Campaign) {
     (a, b) => a.min_effective_friends - b.min_effective_friends
   )
 }
+export function hasSingleRate(tiers: Campaign['tiers']) {
+  return new Set(tiers.map((tier) => tier.rate_bps)).size <= 1
+}
 export function tierLabel(
   tier: Campaign['tiers'][number],
   next: Campaign['tiers'][number] | undefined,
