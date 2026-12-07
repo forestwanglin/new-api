@@ -365,6 +365,13 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
     })
   }
 
+  const setExcludeIds = (values: string[]) => {
+    setForm({
+      ...form,
+      exclude_ids: values.map((value) => Number.parseInt(value, 10)).filter((n) => !Number.isNaN(n)),
+    })
+  }
+
   const setNotifyUserIds = (values: string[]) => {
     setForm({
       ...form,
@@ -453,6 +460,24 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
                 options={channelOptions}
                 selected={(form.channel_ids ?? []).map(String)}
                 onChange={setChannelIds}
+                placeholder={t('Select channels...')}
+              />
+            )}
+          </div>
+
+          {/* Channel Exclusion */}
+          <div className='space-y-2'>
+            <label className='text-sm font-medium'>{t('Exclude channels')}</label>
+            <p className='text-sm text-muted-foreground'>
+              {t('Select channels to exclude from this rule')}
+            </p>
+            {channelsLoading ? (
+              <div className='text-sm text-muted-foreground'>{t('Loading...')}</div>
+            ) : (
+              <MultiSelect
+                options={channelOptions}
+                selected={(form.exclude_ids ?? []).map(String)}
+                onChange={setExcludeIds}
                 placeholder={t('Select channels...')}
               />
             )}

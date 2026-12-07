@@ -8656,6 +8656,8 @@
     "Buy points": "Acheter des points",
     "Each point type shows available/pending-release points.": "Chaque type de points affiche les points disponibles/en attente de libération.",
     "Select channels...": "Sélectionner des canaux...",
-    "Select users...": "Sélectionner des utilisateurs..."
+    "Select users...": "Sélectionner des utilisateurs...",
+    "Exclude channels": "Exclure des canaux",
+    "Select channels to exclude from this rule": "Sélectionner les canaux à exclure de cette règle"
   }
 }

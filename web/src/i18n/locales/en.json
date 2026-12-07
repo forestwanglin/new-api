@@ -8656,6 +8656,8 @@
     "Buy points": "Buy points",
     "Each point type shows available/pending-release points.": "Each point type shows available/pending-release points.",
     "Select channels...": "Select channels...",
-    "Select users...": "Select users..."
+    "Select users...": "Select users...",
+    "Exclude channels": "Exclude channels",
+    "Select channels to exclude from this rule": "Select channels to exclude from this rule"
   }
 }

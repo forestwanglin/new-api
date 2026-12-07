@@ -8656,6 +8656,8 @@
     "Buy points": "購買點數",
     "Each point type shows available/pending-release points.": "每種積分顯示可用/待釋放積分。",
     "Select channels...": "選擇渠道...",
-    "Select users...": "選擇用戶..."
+    "Select users...": "選擇用戶...",
+    "Exclude channels": "排除渠道",
+    "Select channels to exclude from this rule": "選擇要從本規則排除的渠道"
   }
 }

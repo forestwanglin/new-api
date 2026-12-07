@@ -8658,6 +8658,8 @@
     "Buy points": "Купить баллы",
     "Each point type shows available/pending-release points.": "Каждый тип баллов показывает доступные/ожидающие выпуска баллы.",
     "Select channels...": "Выберите каналы...",
-    "Select users...": "Выберите пользователей..."
+    "Select users...": "Выберите пользователей...",
+    "Exclude channels": "Исключить каналы",
+    "Select channels to exclude from this rule": "Выберите каналы для исключения из правила"
   }
 }

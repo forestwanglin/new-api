@@ -8656,6 +8656,8 @@
     "Buy points": "Mua điểm",
     "Each point type shows available/pending-release points.": "Mỗi loại điểm hiển thị điểm khả dụng/chờ giải phóng.",
     "Select channels...": "Chọn kênh...",
-    "Select users...": "Chọn người dùng..."
+    "Select users...": "Chọn người dùng...",
+    "Exclude channels": "Loại trừ kênh",
+    "Select channels to exclude from this rule": "Chọn kênh để loại trừ khỏi quy tắc này"
   }
 }

@@ -8656,6 +8656,8 @@
     "Buy points": "ポイントを購入",
     "Each point type shows available/pending-release points.": "各ポイントタイプは利用可能/解放待ちポイントを表示します。",
     "Select channels...": "チャンネルを選択...",
-    "Select users...": "ユーザーを選択..."
+    "Select users...": "ユーザーを選択...",
+    "Exclude channels": "チャンネルを除外",
+    "Select channels to exclude from this rule": "このルールから除外するチャンネルを選択"
   }
 }
