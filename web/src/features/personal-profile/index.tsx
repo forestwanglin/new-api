@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
+import { Bell, User } from 'lucide-react'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +15,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs'
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -22,6 +29,7 @@ import {
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { getUserProfile } from '@/features/profile/api'
 import { LanguagePreferencesCard } from '@/features/profile/components/language-preferences-card'
+import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
 import { getUserAvatarFallback } from '@/lib/avatar'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -29,6 +37,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getPhoneChangeStatus } from './api'
+import { NotificationSettings } from './components/notification-settings'
 import { PhoneChangeDialog } from './phone-change-dialog'
 import { usePhoneChange } from './use-phone-change'
 
@@ -62,7 +71,11 @@ export function PersonalProfile() {
     queryFn: ({ signal }) => getPhoneChangeStatus(signal),
   })
   const phoneChange = usePhoneChange(phoneQuery.data)
+  const { status } = useStatus()
   const profile = profileQuery.data
+  // Older cached status payloads lack these fields; the site default is on.
+  const quotaRemindEnabled = status?.quota_remind_enabled !== false
+  const quotaRemindThreshold = status?.quota_remind_threshold ?? 0
   const reset = form.reset
   const getFieldState = form.getFieldState
   useEffect(() => {
@@ -119,12 +132,29 @@ export function PersonalProfile() {
           />
         )}
         {profile && (
-          <section className='pp-card' aria-labelledby='pp-basic-title'>
-            <h2 id='pp-basic-title'>{t('Basic Information')}</h2>
-            <p className='pp-card-description'>
-              {t('Keep your account details up to date.')}
-            </p>
-            <form onSubmit={form.handleSubmit(save)}>
+          <Tabs
+            defaultValue='basic'
+            orientation='vertical'
+            className='pp-card pp-settings'
+          >
+            <TabsList className='pp-nav' aria-label={t('Personal Profile')}>
+              <TabsTrigger value='basic' className='gap-2'>
+                <User className='h-4 w-4' aria-hidden='true' />
+                {t('Basic Information')}
+              </TabsTrigger>
+              <TabsTrigger value='notifications' className='gap-2'>
+                <Bell className='h-4 w-4' aria-hidden='true' />
+                {t('Notification Settings')}
+              </TabsTrigger>
+            </TabsList>
+            <div className='pp-panels'>
+              <TabsContent value='basic'>
+                <section aria-labelledby='pp-basic-title'>
+                  <h2 id='pp-basic-title'>{t('Basic Information')}</h2>
+                  <p className='pp-card-description'>
+                    {t('Keep your account details up to date.')}
+                  </p>
+                  <form onSubmit={form.handleSubmit(save)}>
               <div className='pp-field'>
                 <span className='pp-label'>{t('Avatar')}</span>
                 <div className='pp-avatar-row'>
@@ -246,20 +276,31 @@ export function PersonalProfile() {
                 variant='demo'
                 onProfileUpdate={() => void profileQuery.refetch()}
               />
-              <div className='pp-field pp-save-row'>
-                <span />
-                <div>
-                  <Button
-                    className='pp-button pp-primary'
-                    type='submit'
-                    disabled={form.formState.isSubmitting}
-                  >
-                    {t('Save changes')}
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </section>
+                  <div className='pp-field pp-save-row'>
+                    <span />
+                    <div>
+                      <Button
+                        className='pp-button pp-primary'
+                        type='submit'
+                        disabled={form.formState.isSubmitting}
+                      >
+                        {t('Save changes')}
+                      </Button>
+                    </div>
+                  </div>
+                  </form>
+                </section>
+              </TabsContent>
+              <TabsContent value='notifications'>
+                <NotificationSettings
+                  profile={profile}
+                  onUpdate={() => void profileQuery.refetch()}
+                  quotaRemindEnabled={quotaRemindEnabled}
+                  quotaRemindThreshold={quotaRemindThreshold}
+                />
+              </TabsContent>
+            </div>
+          </Tabs>
         )}
       </div>
       {phoneQuery.data && (

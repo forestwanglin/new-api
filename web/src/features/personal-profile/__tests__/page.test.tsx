@@ -109,7 +109,10 @@ it('loads the masked bound phone and keeps the unavailable avatar action focusab
   expect(screen.queryByLabelText('Invoice title')).not.toBeInTheDocument()
   const change = screen.getByRole('button', { name: 'Change avatar' })
   expect(change).toHaveAttribute('aria-disabled', 'true')
-  await user.tab()
+  // The vertical tab triggers precede the panel content in tab order.
+  for (let i = 0; i < 5 && document.activeElement !== change; i++) {
+    await user.tab()
+  }
   expect(change).toHaveFocus()
   await waitFor(() => expect(change).toHaveAttribute('data-popup-open'))
   await user.click(change)

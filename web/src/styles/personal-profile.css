@@ -302,3 +302,84 @@
   width: 110px;
   height: 36px;
 }
+
+/* Vertical tab layout, mirroring security-access.css sa-settings / sa-nav. */
+.personal-profile-page .pp-settings {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+.personal-profile-page .pp-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  height: auto;
+  gap: 2px;
+  padding: 0;
+  background: transparent;
+}
+.personal-profile-page .pp-nav [role='tab'] {
+  justify-content: flex-start;
+  flex: none;
+  width: 100%;
+  height: auto;
+  padding: 10px 13px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  box-shadow: none;
+}
+.personal-profile-page .pp-nav [role='tab']:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.personal-profile-page .pp-nav [role='tab'][aria-selected='true'] {
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: none;
+}
+.personal-profile-page .pp-nav [role='tab']::after {
+  display: none;
+}
+.personal-profile-page .pp-panels {
+  min-width: 0;
+}
+.personal-profile-page .pp-ns-section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.personal-profile-page .pp-ns-section:last-of-type {
+  border-bottom: none;
+}
+.personal-profile-page .pp-ns-section > * + * {
+  margin-top: 12px;
+}
+@media (max-width: 700px) {
+  .personal-profile-page .pp-settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .personal-profile-page .pp-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .personal-profile-page .pp-nav [role='tab'] {
+    width: auto;
+    flex-shrink: 0;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-xl);
+    font-size: 14px;
+    padding: 8px 13px;
+  }
+  .personal-profile-page .pp-nav [role='tab'][aria-selected='true'] {
+    border-color: var(--primary);
+  }
+}
