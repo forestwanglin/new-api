@@ -30,14 +30,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -141,23 +133,16 @@ export function ChannelTestRuleSection({ disabled = false }: ChannelTestRuleSect
     }
   }
 
-  return (
-    <div className='space-y-4'>
-      <div className='flex items-center justify-between'>
-        <div>
-          <h3 className='text-lg font-semibold'>{t('Channel Test Rules')}</h3>
-          <p className='text-sm text-muted-foreground'>
-            {t('Configure per-channel test rules with custom intervals and targeted notifications')}
-          </p>
-        </div>
-        <Button onClick={handleCreate} disabled={disabled}>
-          {t('Create Rule')}
-        </Button>
-      </div>
+  const getNotifyLabel = (notifyOn: string | undefined) => {
+    if (notifyOn === 'state_change') return t('State change')
+    if (notifyOn === 'every_failure') return t('Every failure')
+    return t('Never')
+  }
 
-      {isLoading ? (
-        <div className='text-center py-8'>{t('Loading...')}</div>
-      ) : rules && rules.length > 0 ? (
+  const renderRulesContent = () => {
+    if (isLoading) return <div className='text-center py-8'>{t('Loading...')}</div>
+    if (rules && rules.length > 0) {
+      return (
         <div className='border rounded-lg'>
           <Table>
             <TableHeader>
@@ -197,11 +182,7 @@ export function ChannelTestRuleSection({ disabled = false }: ChannelTestRuleSect
                         disabled={disabled}
                       />
                       <span className='text-sm'>
-                        {rule.notify_on === 'state_change'
-                          ? t('State change')
-                          : rule.notify_on === 'every_failure'
-                          ? t('Every failure')
-                          : t('Never')}
+                        {getNotifyLabel(rule.notify_on)}
                       </span>
                     </div>
                   </TableCell>
@@ -235,11 +216,30 @@ export function ChannelTestRuleSection({ disabled = false }: ChannelTestRuleSect
             </TableBody>
           </Table>
         </div>
-      ) : (
-        <div className='text-center py-8 text-muted-foreground'>
-          {t('No channel test rules configured')}
+      )
+    }
+    return (
+      <div className='text-center py-8 text-muted-foreground'>
+        {t('No channel test rules configured')}
+      </div>
+    )
+  }
+
+  return (
+    <div className='space-y-4'>
+      <div className='flex items-center justify-between'>
+        <div>
+          <h3 className='text-lg font-semibold'>{t('Channel Test Rules')}</h3>
+          <p className='text-sm text-muted-foreground'>
+            {t('Configure per-channel test rules with custom intervals and targeted notifications')}
+          </p>
         </div>
-      )}
+        <Button onClick={handleCreate} disabled={disabled}>
+          {t('Create Rule')}
+        </Button>
+      </div>
+
+      {renderRulesContent()}
 
       {/* Create/Edit Rule Dialog */}
       <RuleDialog
@@ -389,7 +389,7 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
               <Input
                 type='number'
                 value={form.priority || 0}
-                onChange={(e) => setForm({ ...form, priority: parseInt(e.target.value) || 0 })}
+                onChange={(e) => setForm({ ...form, priority: Number.parseInt(e.target.value) || 0 })}
               />
             </div>
           </div>
@@ -428,7 +428,7 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
               min={1}
               max={1440}
               value={form.interval_minutes || 10}
-              onChange={(e) => setForm({ ...form, interval_minutes: parseInt(e.target.value) || 10 })}
+              onChange={(e) => setForm({ ...form, interval_minutes: Number.parseInt(e.target.value) || 10 })}
             />
           </div>
 
@@ -448,7 +448,7 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
               <label className='text-sm font-medium'>{t('Notifications')}</label>
               <Select
                 value={form.notify_on || 'state_change'}
-                onValueChange={(value) => setForm({ ...form, notify_on: value })}>
+                onValueChange={(value) => setForm({ ...form, notify_on: value ?? undefined })}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -470,8 +470,8 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
                     .split(',')
                     .map((s) => s.trim())
                     .filter((s) => s)
-                    .map((s) => parseInt(s, 10))
-                    .filter((n) => !isNaN(n))
+                    .map((s) => Number.parseInt(s, 10))
+                    .filter((n) => !Number.isNaN(n))
                   setForm({ ...form, notify_user_ids: ids })
                 }}
               />
