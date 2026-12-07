@@ -264,14 +264,19 @@ describe('notifications a user receives', () => {
     }
   )
 
-  it('a user on a site with reminders off sees one line instead of notification settings', () => {
+  it('a user on a site with reminders off still configures the channel test rule notification', () => {
     renderNotificationTab(ROLE.USER, { notify_type: 'email' }, false)
+    // The delivery method and the channel test rule switch are always available;
+    // only the site-level low balance reminder is hidden when reminders are off.
+    expect(screen.getByText('Notification Method')).toBeInTheDocument()
     expect(
-      screen.getByText('No notifications are available to you right now')
+      screen.getByRole('switch', { name: 'Channel test rule notifications' })
     ).toBeInTheDocument()
-    expect(screen.queryByText('Notification Method')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('switch', { name: 'Low balance reminder' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('switch', { name: 'Channel notifications' })
     ).not.toBeInTheDocument()
   })
 
