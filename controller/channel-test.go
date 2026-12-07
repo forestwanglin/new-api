@@ -969,7 +969,7 @@ type channelTestSummary struct {
 	Enabled   int `json:"enabled"`
 }
 
-func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, testUserID int, allowDisable bool, disableThreshold int64) channelTestSummary {
+func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, testUserID int, allowDisable bool, disableThreshold int64, rule *model.ChannelTestRule) channelTestSummary {
 	summary := channelTestSummary{}
 	isChannelEnabled := channel.Status == common.ChannelStatusEnabled
 	tik := time.Now()
@@ -1011,13 +1011,49 @@ func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, test
 		summary.Disabled++
 	}
 
-	if result.localErr == nil && !isChannelEnabled && service.ShouldEnableChannel(newAPIError, channel.Status) {
+	disabledNow := allowDisable && isChannelEnabled && shouldBanChannel && channel.GetAutoBan()
+	enabledNow := result.localErr == nil && !isChannelEnabled && service.ShouldEnableChannel(newAPIError, channel.Status)
+	if enabledNow {
 		service.EnableChannel(channel.Id, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.Name)
 		summary.Enabled++
 	}
 
+	// Targeted rule notice: recipients are the rule's configured users who
+	// opted in to channel test rule notifications.
+	if event, ok := channelTestRuleNotifyEvent(rule, newAPIError != nil, disabledNow, enabledNow); ok {
+		reason := ""
+		if newAPIError != nil {
+			reason = newAPIError.Error()
+		}
+		service.NotifyChannelTestRuleUsers(rule, channel, event, reason)
+	}
+
 	channel.UpdateResponseTime(milliseconds)
 	return summary
+}
+
+// channelTestRuleNotifyEvent decides whether a rule-matched channel test
+// result should trigger a targeted rule notice, and which event to send.
+// state_change notifies only on actual status changes (enabled→disabled,
+// auto-disabled→enabled); every_failure notifies on every failed test.
+func channelTestRuleNotifyEvent(rule *model.ChannelTestRule, failed, disabledNow, enabledNow bool) (string, bool) {
+	if rule == nil || len(rule.NotifyUserIDs) == 0 {
+		return "", false
+	}
+	switch rule.NotifyOn {
+	case "every_failure":
+		if failed {
+			return service.ChannelTestRuleEventFailure, true
+		}
+	case "state_change":
+		if disabledNow {
+			return service.ChannelTestRuleEventFailure, true
+		}
+		if enabledNow {
+			return service.ChannelTestRuleEventRecovery, true
+		}
+	}
+	return "", false
 }
 
 // runChannelTestWorkers executes independent channel tests with bounded
@@ -1116,7 +1152,7 @@ func runChannelTestWorkers(
 // performChannelTests runs channel health checks with the configured bounded
 // concurrency and honors cancellation when a system-task runner loses its
 // lease.
-func performChannelTests(ctx context.Context, channels []*model.Channel, testUserID int, allowDisable bool, concurrency int, report func(processed, total int)) channelTestSummary {
+func performChannelTests(ctx context.Context, channels []*model.Channel, testUserID int, allowDisable bool, concurrency int, ruleMap map[int]*model.ChannelTestRule, report func(processed, total int)) channelTestSummary {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -1129,7 +1165,11 @@ func performChannelTests(ctx context.Context, channels []*model.Channel, testUse
 		channels,
 		concurrency,
 		func(ctx context.Context, channel *model.Channel) channelTestSummary {
-			return testChannelForHealthCheck(ctx, channel, testUserID, allowDisable, disableThreshold)
+			var rule *model.ChannelTestRule
+			if ruleMap != nil {
+				rule = ruleMap[channel.Id]
+			}
+			return testChannelForHealthCheck(ctx, channel, testUserID, allowDisable, disableThreshold, rule)
 		},
 		report,
 	)
@@ -1171,7 +1211,7 @@ func runChannelTestTask(ctx context.Context, mode string, notify bool, report fu
 
 	allowDisable := mode != operation_setting.ChannelTestModePassiveRecovery
 	concurrency := operation_setting.GetMonitorSetting().ChannelTestConcurrency
-	summary := performChannelTests(ctx, selected, testUserID, allowDisable, concurrency, report)
+	summary := performChannelTests(ctx, selected, testUserID, allowDisable, concurrency, ruleMap, report)
 	if notify && (ctx == nil || ctx.Err() == nil) {
 		service.NotifyChannelWatchers(dto.NotifyTypeChannelTest, func(lang string) (string, string) {
 			return i18n.Translate(lang, i18n.MsgChannelTestCompletedSubject), i18n.Translate(lang, i18n.MsgChannelTestCompletedContent)

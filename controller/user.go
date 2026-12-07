@@ -1349,6 +1349,7 @@ type UpdateUserSettingRequest struct {
 	GotifyPriority                   int     `json:"gotify_priority,omitempty"`
 	UpstreamModelUpdateNotifyEnabled *bool   `json:"upstream_model_update_notify_enabled,omitempty"`
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
+	ChannelTestRuleNotifyEnabled     *bool   `json:"channel_test_rule_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
 	RecordIpLog                      bool    `json:"record_ip_log"`
 }
@@ -1457,6 +1458,10 @@ func UpdateUserSetting(c *gin.Context) {
 		if req.ChannelNotifyEnabled != nil {
 			settings.ChannelNotifyEnabled = req.ChannelNotifyEnabled
 		}
+	}
+	// Channel test rule notifications are opt-in for every user, not admin-only.
+	if req.ChannelTestRuleNotifyEnabled != nil {
+		settings.ChannelTestRuleNotifyEnabled = *req.ChannelTestRuleNotifyEnabled
 	}
 
 	// 只保留所选通知方式的配置，其他方式的配置清空

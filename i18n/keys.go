@@ -111,6 +111,13 @@ const (
 	MsgChannelTestCompletedContent   = "channel.test_completed_content"
 	MsgChannelResponseTimeExceeded   = "channel.response_time_exceeded"
 
+	// Targeted notices sent to rule recipients who opted in to channel test
+	// rule notifications.
+	MsgChannelTestRuleFailureSubject  = "channel.test_rule_failure_subject"
+	MsgChannelTestRuleFailureContent  = "channel.test_rule_failure_content"
+	MsgChannelTestRuleRecoverySubject = "channel.test_rule_recovery_subject"
+	MsgChannelTestRuleRecoveryContent = "channel.test_rule_recovery_content"
+
 	MsgChannelUpstreamUpdateNotifySubject   = "channel.upstream_update_notify_subject"
 	MsgChannelUpstreamUpdateSummary         = "channel.upstream_update_summary"
 	MsgChannelUpstreamUpdateChangedChannels = "channel.upstream_update_changed_channels"

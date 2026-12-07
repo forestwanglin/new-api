@@ -118,8 +118,32 @@ it('shows the low balance reminder threshold for regular users', async () => {
     await screen.findByRole('switch', { name: /Low balance reminder/i })
   ).toBeInTheDocument()
   expect(screen.getByLabelText(/Reminder threshold/)).toBeInTheDocument()
+  // Channel test rule notifications are opt-in for every user.
+  expect(
+    screen.getByRole('switch', { name: /Channel test rule notifications/i })
+  ).toBeInTheDocument()
   // Channel notifications are admin-only.
   expect(
     screen.queryByRole('switch', { name: /Channel notifications/i })
   ).not.toBeInTheDocument()
+})
+
+it('saves the channel test rule notification opt-in', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  renderProfile()
+  await screen.findByLabelText('Nickname')
+  await user.click(screen.getByRole('tab', { name: 'Notification Settings' }))
+  const toggle = await screen.findByRole('switch', {
+    name: /Channel test rule notifications/i,
+  })
+  await user.click(toggle)
+  await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+  await waitFor(() => expect(put).toHaveBeenCalledWith('/api/user/setting', expect.anything()))
+  const body = structuredClone(
+    put.mock.calls[0][1]
+  ) as Record<string, unknown>
+  expect(body.channel_test_rule_notify_enabled).toBe(true)
 })

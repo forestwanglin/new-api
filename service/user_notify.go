@@ -5,12 +5,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+)
+
+// Events carried by targeted channel test rule notices.
+const (
+	ChannelTestRuleEventFailure  = "failure"
+	ChannelTestRuleEventRecovery = "recovery"
 )
 
 // NotifyChannelWatchers sends a channel notice (a channel disabled or enabled
@@ -56,6 +64,56 @@ func NotifyUsers(userIds []int, notifyType string, render func(lang string) (sub
 		} else {
 			sentCount++
 		}
+	}
+	return sentCount
+}
+
+// NotifyChannelTestRuleUsers sends a targeted channel test rule notice to the
+// rule's configured recipients who opted in to channel test rule notifications
+// (ChannelTestRuleNotifyEnabled). event is ChannelTestRuleEventFailure or
+// ChannelTestRuleEventRecovery; reason carries the failure detail for failure
+// events. Returns the number of notifications sent.
+func NotifyChannelTestRuleUsers(rule *model.ChannelTestRule, channel *model.Channel, event string, reason string) int {
+	if rule == nil || channel == nil || len(rule.NotifyUserIDs) == 0 {
+		return 0
+	}
+	var users []model.User
+	if err := model.DB.
+		Select("id", "email", "status", "setting").
+		Where("id IN ? AND status = ?", rule.NotifyUserIDs, common.UserStatusEnabled).
+		Find(&users).Error; err != nil {
+		common.SysLog(common.LogText("failed to query channel test rule recipients: %s", err.Error()))
+		return 0
+	}
+	ruleName := rule.Name
+	if ruleName == "" {
+		ruleName = strconv.FormatInt(rule.ID, 10)
+	}
+	params := map[string]any{
+		"Name":   channel.Name,
+		"Id":     channel.Id,
+		"Rule":   ruleName,
+		"Reason": reason,
+	}
+	sentCount := 0
+	for _, user := range users {
+		userSetting := user.GetSetting()
+		if !userSetting.ChannelTestRuleNotifyEnabled {
+			continue
+		}
+		var subject, content string
+		if event == ChannelTestRuleEventRecovery {
+			subject = i18n.Translate(userSetting.Language, i18n.MsgChannelTestRuleRecoverySubject, params)
+			content = i18n.Translate(userSetting.Language, i18n.MsgChannelTestRuleRecoveryContent, params)
+		} else {
+			subject = i18n.Translate(userSetting.Language, i18n.MsgChannelTestRuleFailureSubject, params)
+			content = i18n.Translate(userSetting.Language, i18n.MsgChannelTestRuleFailureContent, params)
+		}
+		if err := NotifyUser(user.Id, user.Email, userSetting, dto.NewNotify(dto.NotifyTypeChannelTestRule, subject, content, nil)); err != nil {
+			common.SysLog(common.LogText("failed to send channel test rule notice to user %d: %s", user.Id, err.Error()))
+			continue
+		}
+		sentCount++
 	}
 	return sentCount
 }

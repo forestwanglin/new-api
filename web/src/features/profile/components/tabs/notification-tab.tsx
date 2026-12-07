@@ -371,6 +371,17 @@ export function NotificationTab({
                   )}
                 </>
               )}
+              <SettingsSwitchField
+                controlId='channelTestRuleNotify'
+                label={t('Channel test rule notifications')}
+                description={t(
+                  'When a channel test rule reports a failure or a recovery, notify me via my selected method'
+                )}
+                checked={settings.channel_test_rule_notify_enabled}
+                onCheckedChange={(checked) =>
+                  updateField('channel_test_rule_notify_enabled', checked)
+                }
+              />
               {isAdmin && (
                 <>
                   <SettingsSwitchField

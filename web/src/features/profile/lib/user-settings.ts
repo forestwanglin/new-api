@@ -56,6 +56,8 @@ export function normalizeUserSettings(
     record_ip_log: parsed.record_ip_log || false,
     upstream_model_update_notify_enabled:
       parsed.upstream_model_update_notify_enabled || false,
+    channel_test_rule_notify_enabled:
+      parsed.channel_test_rule_notify_enabled || false,
     channel_notify_enabled: parsed.channel_notify_enabled,
   }
 }
