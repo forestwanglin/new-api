@@ -17,10 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -47,6 +48,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Switch } from '@/components/ui/switch'
+import { getChannels } from '@/features/channels/api'
+import { getUsers } from '@/features/users/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   type ChannelTestRule,
@@ -326,6 +329,49 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
     priority: 0,
   })
 
+  // Option sources for the channel / recipient pickers. Fetched lazily while
+  // the dialog is open so the settings page does not pay for them on load.
+  const { data: channelsData, isLoading: channelsLoading } = useQuery({
+    queryKey: ['channel-test-rule-channel-options'],
+    queryFn: () => getChannels({ page_size: 500 }),
+    enabled: open,
+  })
+  const { data: usersData, isLoading: usersLoading } = useQuery({
+    queryKey: ['channel-test-rule-user-options'],
+    queryFn: () => getUsers({ page_size: 500 }),
+    enabled: open,
+  })
+
+  const channelOptions = useMemo(() => {
+    const items = channelsData?.data?.items ?? []
+    return items.map((channel) => ({
+      value: String(channel.id),
+      label: channel.name ? `${channel.name} (#${channel.id})` : `#${channel.id}`,
+    }))
+  }, [channelsData])
+
+  const userOptions = useMemo(() => {
+    const items = usersData?.data?.items ?? []
+    return items.map((user) => ({
+      value: String(user.id),
+      label: user.display_name || user.username || `#${user.id}`,
+    }))
+  }, [usersData])
+
+  const setChannelIds = (values: string[]) => {
+    setForm({
+      ...form,
+      channel_ids: values.map((value) => Number.parseInt(value, 10)).filter((n) => !Number.isNaN(n)),
+    })
+  }
+
+  const setNotifyUserIds = (values: string[]) => {
+    setForm({
+      ...form,
+      notify_user_ids: values.map((value) => Number.parseInt(value, 10)).filter((n) => !Number.isNaN(n)),
+    })
+  }
+
   useEffect(() => {
     if (rule) {
       setForm(rule)
@@ -363,7 +409,7 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-w-4xl max-h-[80vh] overflow-y-auto'>
+      <DialogContent className='w-full max-w-4xl sm:max-w-4xl max-h-[85vh] overflow-y-auto'>
         <DialogHeader>
           <DialogTitle>
             {rule ? t('Edit Channel Test Rule') : t('Create Channel Test Rule')}
@@ -400,24 +446,16 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
             <p className='text-sm text-muted-foreground'>
               {t('Select specific channels or leave empty to match all')}
             </p>
-            <div className='grid grid-cols-4 gap-2'>
-              {[1, 2, 3, 4, 5].map((num) => (
-                <Button
-                  key={num}
-                  type='button'
-                  variant={form.channel_ids?.includes(num) ? 'default' : 'outline'}
-                  size='sm'
-                  onClick={() => {
-                    const current = form.channel_ids || []
-                    const newIds = current.includes(num)
-                      ? current.filter((id) => id !== num)
-                      : [...current, num]
-                    setForm({ ...form, channel_ids: newIds })
-                  }}>
-                  {num}
-                </Button>
-              ))}
-            </div>
+            {channelsLoading ? (
+              <div className='text-sm text-muted-foreground'>{t('Loading...')}</div>
+            ) : (
+              <MultiSelect
+                options={channelOptions}
+                selected={(form.channel_ids ?? []).map(String)}
+                onChange={setChannelIds}
+                placeholder={t('Select channels...')}
+              />
+            )}
           </div>
 
           {/* Interval */}
@@ -462,19 +500,16 @@ function RuleDialog({ open, onOpenChange, rule, onSuccess }: RuleDialogProps) {
 
             <div className='space-y-2'>
               <label className='text-sm font-medium'>{t('Recipient User IDs')}</label>
-              <Input
-                placeholder={t('User IDs (comma-separated)')}
-                value={form.notify_user_ids?.join(', ') || ''}
-                onChange={(e) => {
-                  const ids = e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter((s) => s)
-                    .map((s) => Number.parseInt(s, 10))
-                    .filter((n) => !Number.isNaN(n))
-                  setForm({ ...form, notify_user_ids: ids })
-                }}
-              />
+              {usersLoading ? (
+                <div className='text-sm text-muted-foreground'>{t('Loading...')}</div>
+              ) : (
+                <MultiSelect
+                  options={userOptions}
+                  selected={(form.notify_user_ids ?? []).map(String)}
+                  onChange={setNotifyUserIds}
+                  placeholder={t('Select users...')}
+                />
+              )}
             </div>
           </div>
         </div>

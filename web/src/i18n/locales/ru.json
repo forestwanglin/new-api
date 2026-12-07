@@ -8656,6 +8656,8 @@
     "Other points": "Другие баллы",
     "No other points accounts": "Других счетов баллов нет",
     "Buy points": "Купить баллы",
-    "Each point type shows available/pending-release points.": "Каждый тип баллов показывает доступные/ожидающие выпуска баллы."
+    "Each point type shows available/pending-release points.": "Каждый тип баллов показывает доступные/ожидающие выпуска баллы.",
+    "Select channels...": "Выберите каналы...",
+    "Select users...": "Выберите пользователей..."
   }
 }

@@ -8654,6 +8654,8 @@
     "Other points": "其他积分",
     "No other points accounts": "暂无其他积分账户",
     "Buy points": "购买积分",
-    "Each point type shows available/pending-release points.": "每种积分显示可用/待释放积分。"
+    "Each point type shows available/pending-release points.": "每种积分显示可用/待释放积分。",
+    "Select channels...": "选择渠道...",
+    "Select users...": "选择用户..."
   }
 }

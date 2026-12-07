@@ -8654,6 +8654,8 @@
     "Other points": "Other points",
     "No other points accounts": "No other points accounts",
     "Buy points": "Buy points",
-    "Each point type shows available/pending-release points.": "Each point type shows available/pending-release points."
+    "Each point type shows available/pending-release points.": "Each point type shows available/pending-release points.",
+    "Select channels...": "Select channels...",
+    "Select users...": "Select users..."
   }
 }

@@ -8654,6 +8654,8 @@
     "Other points": "その他のポイント",
     "No other points accounts": "その他のポイント口座はありません",
     "Buy points": "ポイントを購入",
-    "Each point type shows available/pending-release points.": "各ポイントタイプは利用可能/解放待ちポイントを表示します。"
+    "Each point type shows available/pending-release points.": "各ポイントタイプは利用可能/解放待ちポイントを表示します。",
+    "Select channels...": "チャンネルを選択...",
+    "Select users...": "ユーザーを選択..."
   }
 }

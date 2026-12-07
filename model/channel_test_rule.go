@@ -14,16 +14,16 @@ type ChannelTestRule struct {
 
 	// Selectors determine which channels this rule applies to.
 	// Empty lists mean "no restriction" (all channels match).
-	ChannelIDs []int    `json:"channel_ids" gorm:"type:json"`
-	Tags       []string `json:"tags" gorm:"type:json"`
-	Groups     []string `json:"groups" gorm:"type:json"`
-	ExcludeIDs []int    `json:"exclude_ids" gorm:"type:json"`
+	ChannelIDs IntList    `json:"channel_ids" gorm:"type:json"`
+	Tags       StringList `json:"tags" gorm:"type:json"`
+	Groups     StringList `json:"groups" gorm:"type:json"`
+	ExcludeIDs IntList    `json:"exclude_ids" gorm:"type:json"`
 
 	// Settings control the test behavior.
-	Enabled       bool   `json:"enabled" gorm:"default:true"`
-	IntervalMin   int    `json:"interval_minutes" gorm:"default:10"`
-	NotifyOn      string `json:"notify_on" gorm:"type:varchar(32);default:'state_change'"`
-	NotifyUserIDs []int  `json:"notify_user_ids" gorm:"type:json"`
+	Enabled       bool     `json:"enabled" gorm:"default:true"`
+	IntervalMin   int      `json:"interval_minutes" gorm:"default:10"`
+	NotifyOn      string   `json:"notify_on" gorm:"type:varchar(32);default:'state_change'"`
+	NotifyUserIDs IntList  `json:"notify_user_ids" gorm:"type:json"`
 
 	// Optional overrides for test requests.
 	TestModel    *string `json:"test_model" gorm:"type:varchar(128)"`
