@@ -47,6 +47,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 import { parseHttpStatusCodeRules } from '@/lib/http-status-code-rules'
 
+import { ChannelTestRuleSection } from './channel-test-rule-section'
+
 import {
   SettingsControlChildren,
   SettingsControlGroup,
@@ -292,6 +294,8 @@ export function ChannelHealthSection({
 
   return (
     <SettingsSection title={t('Channel health')}>
+      <ChannelTestRuleSection />
+      
       <div className='text-muted-foreground space-y-1 text-sm'>
         <p>{t('Source: global settings. Changes take effect after saving.')}</p>
         <p>

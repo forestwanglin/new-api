@@ -31,3 +31,71 @@ export async function savePolicyConfig(options: Record<string, string>) {
   )
   return requireServerSuccess(response.data).data
 }
+
+// Channel test rule management API
+export type ChannelTestRule = {
+  id: number
+  name: string
+  channel_ids: number[]
+  tags: string[]
+  groups: string[]
+  exclude_ids: number[]
+  enabled: boolean
+  interval_minutes: number
+  notify_on: string
+  notify_user_ids: number[]
+  test_model?: string
+  endpoint_type?: string
+  priority: number
+  created_at: number
+  updated_at: number
+}
+
+export async function getChannelTestRules() {
+  const response = await api.get<Response<ChannelTestRule[]>>(
+    '/api/channel/test_rule'
+  )
+  return requireServerSuccess(response.data).data
+}
+
+export async function getChannelTestRule(id: number) {
+  const response = await api.get<Response<ChannelTestRule>>(
+    `/api/channel/test_rule/${id}`
+  )
+  return requireServerSuccess(response.data).data
+}
+
+export async function createChannelTestRule(rule: Omit<ChannelTestRule, 'id' | 'created_at' | 'updated_at'>) {
+  const response = await api.post<Response<ChannelTestRule>>(
+    '/api/channel/test_rule',
+    rule
+  )
+  return requireServerSuccess(response.data).data
+}
+
+export async function updateChannelTestRule(id: number, rule: Partial<ChannelTestRule>) {
+  const response = await api.put<Response<ChannelTestRule>>(
+    `/api/channel/test_rule/${id}`,
+    rule
+  )
+  return requireServerSuccess(response.data).data
+}
+
+export async function deleteChannelTestRule(id: number) {
+  const response = await api.delete<Response<void>>(
+    `/api/channel/test_rule/${id}`
+  )
+  return requireServerSuccess(response.data)
+}
+
+export async function testChannelRule(rule: { channel_ids: number[] }) {
+  const response = await api.post<Response<{
+    task_id: string
+    status: string
+    created: boolean
+  }>>(
+    '/api/channel/test_rule/test',
+    rule
+  )
+  return requireServerSuccess(response.data).data
+}
