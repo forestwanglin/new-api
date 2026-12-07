@@ -66,6 +66,13 @@ var channelPermissionRoutes = []permissionRoute{
 	{method: http.MethodGet, path: "/:id", permission: authz.ChannelRead, handler: controller.GetChannel},
 	{method: http.MethodGet, path: "/test", permission: authz.ChannelOperate, handler: controller.TestAllChannels},
 	{method: http.MethodGet, path: "/test/:id", permission: authz.ChannelOperate, handler: controller.TestChannel},
+	// Channel test rule management
+	{method: http.MethodGet, path: "/test_rule", permission: authz.ChannelRead, handler: controller.GetAllChannelTestRules},
+	{method: http.MethodGet, path: "/test_rule/:id", permission: authz.ChannelRead, handler: controller.GetChannelTestRule},
+	{method: http.MethodPost, path: "/test_rule", permission: authz.ChannelWrite, handler: controller.CreateChannelTestRule},
+	{method: http.MethodPut, path: "/test_rule/:id", permission: authz.ChannelWrite, handler: controller.UpdateChannelTestRule},
+	{method: http.MethodDelete, path: "/test_rule/:id", permission: authz.ChannelWrite, handler: controller.DeleteChannelTestRule},
+	{method: http.MethodPost, path: "/test_rule/test", permission: authz.ChannelOperate, handler: controller.TestChannelRule},
 	{method: http.MethodGet, path: "/update_balance", permission: authz.ChannelOperate, handler: controller.UpdateAllChannelsBalance},
 	{method: http.MethodGet, path: "/update_balance/:id", permission: authz.ChannelOperate, handler: controller.UpdateChannelBalance},
 	{method: http.MethodGet, path: "/update_balance/task/:task_id", permission: authz.ChannelOperate, handler: controller.GetChannelBalanceTask},

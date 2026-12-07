@@ -65,11 +65,15 @@ func (channelTestHandler) Enabled() bool {
 }
 
 func (channelTestHandler) Interval() time.Duration {
-	minutes := operation_setting.GetMonitorSetting().AutoTestChannelMinutes
+	// Use the minimum interval across all enabled rules, or the global default if no rules exist.
+	minutes := model.GetMinIntervalMin()
+	if minutes <= 0 {
+		minutes = int(operation_setting.GetMonitorSetting().AutoTestChannelMinutes)
+	}
 	if minutes <= 0 {
 		minutes = 10
 	}
-	return time.Duration(minutes * float64(time.Minute))
+	return time.Duration(minutes) * time.Minute
 }
 
 func (channelTestHandler) NewPayload() any { return nil }
@@ -80,8 +84,9 @@ func (channelTestHandler) NewPayload() any { return nil }
 // Notify=true to reproduce the legacy manual behavior (test every channel and
 // notify root on completion).
 type channelTestTaskPayload struct {
-	Mode   string `json:"mode,omitempty"`
-	Notify bool   `json:"notify,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+	Notify     bool   `json:"notify,omitempty"`
+	ChannelIDs []int  `json:"channel_ids,omitempty"`
 }
 
 func (channelTestHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {

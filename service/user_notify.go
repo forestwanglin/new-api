@@ -27,6 +27,39 @@ func NotifyChannelWatchers(notifyType string, render func(lang string) (subject 
 	}, render)
 }
 
+// NotifyUsers sends a notification to a list of users by their user IDs.
+// This bypasses the "role >= admin" restriction of notifyAdmins and allows
+// sending to arbitrary users (e.g., rule configuration recipients).
+// Returns the number of notifications sent.
+func NotifyUsers(userIds []int, notifyType string, render func(lang string) (subject string, content string)) int {
+	if len(userIds) == 0 {
+		return 0
+	}
+	sentCount := 0
+	for _, userId := range userIds {
+		if userId == 0 {
+			continue
+		}
+		// Get user by ID
+		var user model.User
+		if err := model.DB.Select("id", "email", "tenant_id", "setting").First(&user, userId).Error; err != nil {
+			// User not found, skip
+			common.SysLog(common.LogText("failed to query user %d for notification: %s", userId, err.Error()))
+			continue
+		}
+		userSetting := user.GetSetting()
+		// Build notification content
+		subject, content := render(userSetting.Language)
+		// Send notification
+		if err := NotifyUser(user.Id, user.Email, userSetting, dto.NewNotify(notifyType, subject, content, nil)); err != nil {
+			common.SysLog(common.LogText("failed to send notice to user %d: %s", userId, err.Error()))
+		} else {
+			sentCount++
+		}
+	}
+	return sentCount
+}
+
 // NotifyUpstreamModelUpdateWatchers sends the upstream model update notice to
 // every administrator who enabled it. render builds the subject and content in
 // the recipient's saved language; an empty language means DEFAULT_LANGUAGE.

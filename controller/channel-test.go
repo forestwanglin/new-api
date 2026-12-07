@@ -1156,7 +1156,19 @@ func runChannelTestTask(ctx context.Context, mode string, notify bool, report fu
 	if strings.TrimSpace(mode) == "" {
 		mode = operation_setting.GetMonitorSetting().ChannelTestMode
 	}
-	selected := selectChannelsForAutomaticTest(channels, mode)
+
+	// Load rules and resolve which channels are due for testing.
+	rules, err := model.GetEnabledChannelTestRules()
+	if err != nil {
+		return channelTestSummary{}, err
+	}
+
+	// Resolve rule intervals for each channel.
+	ruleMap := service.ResolveChannelRules(channels, rules)
+
+	// Filter channels: must match mode, and must be "due" for testing.
+	selected := selectChannelsForAutomaticTest(channels, mode, ruleMap)
+
 	allowDisable := mode != operation_setting.ChannelTestModePassiveRecovery
 	concurrency := operation_setting.GetMonitorSetting().ChannelTestConcurrency
 	summary := performChannelTests(ctx, selected, testUserID, allowDisable, concurrency, report)
@@ -1168,8 +1180,9 @@ func runChannelTestTask(ctx context.Context, mode string, notify bool, report fu
 	return summary, nil
 }
 
-func selectChannelsForAutomaticTest(channels []*model.Channel, mode string) []*model.Channel {
+func selectChannelsForAutomaticTest(channels []*model.Channel, mode string, ruleMap map[int]*model.ChannelTestRule) []*model.Channel {
 	selected := make([]*model.Channel, 0, len(channels))
+	now := common.GetTimestamp()
 	for _, channel := range channels {
 		if channel.Status == common.ChannelStatusManuallyDisabled {
 			continue
@@ -1180,9 +1193,44 @@ func selectChannelsForAutomaticTest(channels []*model.Channel, mode string) []*m
 		if mode == operation_setting.ChannelTestModePassiveRecovery && channel.Status != common.ChannelStatusAutoDisabled {
 			continue
 		}
-		selected = append(selected, channel)
+		// Determine the interval for this channel (rule > global default).
+		interval := getChannelTestInterval(channel, ruleMap)
+		// If the channel is due for testing, select it.
+		if isChannelDueForTest(channel, interval, now) {
+			selected = append(selected, channel)
+		}
 	}
 	return selected
+}
+
+// getChannelTestInterval returns the test interval for a channel.
+// If the channel has a specific rule, use the rule's interval.
+// Otherwise, use the global default interval.
+func getChannelTestInterval(channel *model.Channel, ruleMap map[int]*model.ChannelTestRule) int {
+	// Check if channel has a specific rule
+	if rule, ok := ruleMap[channel.Id]; ok && rule != nil && rule.IntervalMin > 0 {
+		return rule.IntervalMin
+	}
+	// Fallback to global default
+	minutes := int(operation_setting.GetMonitorSetting().AutoTestChannelMinutes)
+	if minutes <= 0 {
+		minutes = 10
+	}
+	return minutes
+}
+
+// isChannelDueForTest checks if a channel is due for testing.
+// A channel is due if the last test time plus the interval is less than or equal to now.
+func isChannelDueForTest(channel *model.Channel, intervalMin int, now int64) bool {
+	if intervalMin <= 0 {
+		return false
+	}
+	// If the channel has never been tested, it is due for testing.
+	if channel.TestTime == 0 {
+		return true
+	}
+	// Check if the last test time plus the interval is less than or equal to now.
+	return channel.TestTime+int64(intervalMin*60) <= now
 }
 
 // TestAllChannels enqueues a channel_test system task instead of running the
