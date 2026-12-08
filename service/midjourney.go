@@ -91,6 +91,7 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 			return false, err
 		}
 		model.SyncPointCallCaches(result.Call.UserID, result.Call.TokenID)
+		checkAndSendPointWarningNotify(relayInfo, result.BalanceChanges)
 		relayInfo.PointsBillingMetadata = &result.Metadata
 		if s, ok := relayInfo.Billing.(*BillingSession); ok {
 			s.mu.Lock()

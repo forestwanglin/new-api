@@ -44,6 +44,7 @@ const profile: UserProfile = {
 const settings = {
   notify_type: 'webhook',
   quota_warning_threshold: 1200,
+  point_warning_thresholds: {},
   notification_email: '',
   webhook_url: 'https://example.com/notify',
   webhook_secret: 'webhook-secret',
@@ -95,6 +96,7 @@ describe('user settings saves across profile and security', () => {
     expect(sentBody(put)).toEqual({
       notify_type: 'email',
       quota_warning_threshold: 0,
+      point_warning_thresholds: {},
       notification_email: '',
       webhook_url: '',
       webhook_secret: '',

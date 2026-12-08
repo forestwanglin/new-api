@@ -724,3 +724,59 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateUserSettingPointWarningThresholds(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.PointType{}))
+	require.NoError(t, db.Create(&model.PointType{Id: 101, Code: "GENERAL", Name: "General", ConsumePriority: 100}).Error)
+	require.NoError(t, db.Create(&model.PointType{Id: 102, Code: "GPT", Name: "GPT", ConsumePriority: 90}).Error)
+
+	stored := dto.UserSetting{
+		NotifyType:              dto.NotifyTypeEmail,
+		PointWarningThresholds: map[string]int64{"101": 500},
+	}
+	setting, err := common.Marshal(stored)
+	require.NoError(t, err)
+	user := model.User{Username: "point-warn-owner", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AffCode: "point-warn-aff", Setting: string(setting)}
+	require.NoError(t, db.Create(&user).Error)
+
+	call := func(body string) dto.UserSetting {
+		// 重置为已知存储状态，保证各子测试相互独立。
+		require.NoError(t, db.Model(&model.User{}).Where("id = ?", user.Id).Update("setting", string(setting)).Error)
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPut, "/api/user/setting", strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("id", user.Id)
+		UpdateUserSetting(c)
+		require.NoError(t, db.First(&user, user.Id).Error)
+		return user.GetSetting()
+	}
+	// base 故意不带闭合括号，便于拼接 point_warning_thresholds 字段。
+	base := `{"notify_type":"email","quota_warning_threshold":0`
+
+	t.Run("saves valid thresholds", func(t *testing.T) {
+		got := call(base + `,"point_warning_thresholds":{"101":200,"102":0}}`)
+		assert.Equal(t, map[string]int64{"101": 200, "102": 0}, got.PointWarningThresholds)
+	})
+	t.Run("rejects negative threshold", func(t *testing.T) {
+		got := call(base + `,"point_warning_thresholds":{"101":-5}}`)
+		assert.Equal(t, map[string]int64{"101": 500}, got.PointWarningThresholds)
+	})
+	t.Run("rejects unknown point type", func(t *testing.T) {
+		got := call(base + `,"point_warning_thresholds":{"999":10}}`)
+		assert.Equal(t, map[string]int64{"101": 500}, got.PointWarningThresholds)
+	})
+	t.Run("rejects non-numeric key", func(t *testing.T) {
+		got := call(base + `,"point_warning_thresholds":{"abc":10}}`)
+		assert.Equal(t, map[string]int64{"101": 500}, got.PointWarningThresholds)
+	})
+	t.Run("empty map clears thresholds", func(t *testing.T) {
+		got := call(base + `,"point_warning_thresholds":{}}`)
+		assert.Empty(t, got.PointWarningThresholds)
+	})
+	t.Run("absent field keeps stored thresholds", func(t *testing.T) {
+		got := call(base + `}`)
+		assert.Equal(t, map[string]int64{"101": 500}, got.PointWarningThresholds)
+	})
+}

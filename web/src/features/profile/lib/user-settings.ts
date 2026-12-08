@@ -44,6 +44,7 @@ export function normalizeUserSettings(
     notify_type: notifyType,
     quota_warning_threshold: parsed.quota_warning_threshold ?? 0,
     quota_warning_enabled: parsed.quota_warning_enabled,
+    point_warning_thresholds: parsed.point_warning_thresholds ?? {},
     notification_email: parsed.notification_email ?? '',
     webhook_url: parsed.webhook_url ?? '',
     webhook_secret: parsed.webhook_secret ?? '',

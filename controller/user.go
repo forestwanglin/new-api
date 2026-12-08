@@ -1352,6 +1352,7 @@ type UpdateUserSettingRequest struct {
 	ChannelTestRuleNotifyEnabled     *bool   `json:"channel_test_rule_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
 	RecordIpLog                      bool    `json:"record_ip_log"`
+	PointWarningThresholds           map[string]int64 `json:"point_warning_thresholds,omitempty"`
 }
 
 func UpdateUserSetting(c *gin.Context) {
@@ -1371,6 +1372,35 @@ func UpdateUserSetting(c *gin.Context) {
 	if req.QuotaWarningThreshold < 0 {
 		common.ApiErrorT(c, "Reminder threshold cannot be negative")
 		return
+	}
+
+	// 验证积分预警阈值：key 必须是已注册的 point_type ID，value 必须非负。
+	// 字段缺失（nil）表示旧客户端未提交，保持原值不变。
+	if req.PointWarningThresholds != nil {
+		ids := make([]int64, 0, len(req.PointWarningThresholds))
+		for key, value := range req.PointWarningThresholds {
+			typeID, err := strconv.ParseInt(key, 10, 64)
+			if err != nil || typeID <= 0 {
+				common.ApiErrorT(c, "Invalid point type in warning thresholds")
+				return
+			}
+			if value < 0 {
+				common.ApiErrorT(c, "Point warning threshold cannot be negative")
+				return
+			}
+			ids = append(ids, typeID)
+		}
+		existing, err := model.PointTypeIDsExist(ids)
+		if err != nil {
+			common.ApiErrorT(c, "Failed to validate point types")
+			return
+		}
+		for _, id := range ids {
+			if !existing[id] {
+				common.ApiErrorT(c, "Point type does not exist")
+				return
+			}
+		}
 	}
 
 	// 如果是webhook类型,验证webhook地址
@@ -1450,6 +1480,9 @@ func UpdateUserSetting(c *gin.Context) {
 	settings.RecordIpLog = req.RecordIpLog
 	if req.QuotaWarningEnabled != nil {
 		settings.QuotaWarningEnabled = req.QuotaWarningEnabled
+	}
+	if req.PointWarningThresholds != nil {
+		settings.PointWarningThresholds = req.PointWarningThresholds
 	}
 	if user.Role >= common.RoleAdminUser {
 		if req.UpstreamModelUpdateNotifyEnabled != nil {

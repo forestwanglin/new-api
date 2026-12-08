@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { getPointsWallet } from '@/features/points-wallet/api'
 import {
   SettingsControlChildren,
   SettingsControlGroup,
@@ -78,6 +79,10 @@ export function NotificationTab({
   const [loading, setLoading] = useState(false)
   const [settings, setSettings] = useState(() => normalizeUserSettings())
   const [thresholdInput, setThresholdInput] = useState('')
+  const [pointTypes, setPointTypes] = useState<
+    { id: string; name: string }[]
+  >([])
+  const [pointTypesError, setPointTypesError] = useState(false)
 
   // Update form field helper
   const updateField = useCallback(
@@ -89,6 +94,47 @@ export function NotificationTab({
     },
     []
   )
+
+  const updatePointThreshold = useCallback(
+    (typeId: string, value: string) => {
+      setSettings((prev) => {
+        const thresholds = { ...prev.point_warning_thresholds }
+        if (value.trim() === '') {
+          delete thresholds[typeId]
+        } else {
+          const num = Number(value)
+          if (Number.isFinite(num)) {
+            thresholds[typeId] = Math.floor(num)
+          }
+        }
+        return { ...prev, point_warning_thresholds: thresholds }
+      })
+    },
+    []
+  )
+
+  useEffect(() => {
+    let active = true
+    getPointsWallet()
+      .then((wallet) => {
+        if (!active) return
+        setPointTypes(
+          (wallet.balances ?? []).map((balance) => ({
+            id: balance.point_type_id,
+            name: balance.name,
+          }))
+        )
+        setPointTypesError(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setPointTypes([])
+        setPointTypesError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [profile?.id])
 
   useEffect(() => {
     if (profile?.setting) {
@@ -107,7 +153,16 @@ export function NotificationTab({
     try {
       setLoading(true)
       const { record_ip_log: _recordIpLog, ...notificationSettings } = settings
-      const response = await updateUserSettings(notificationSettings)
+      // 空字符串表示该类型不提醒，保存时移除对应 key。
+      const thresholds = Object.fromEntries(
+        Object.entries(notificationSettings.point_warning_thresholds ?? {}).filter(
+          ([, value]) => value !== undefined && value !== null
+        )
+      )
+      const response = await updateUserSettings({
+        ...notificationSettings,
+        point_warning_thresholds: thresholds,
+      })
 
       if (response.success) {
         toast.success(t('Settings updated successfully'))
@@ -351,6 +406,40 @@ export function NotificationTab({
               )}
             </>
           )}
+          <div className='space-y-2.5'>
+            <h5 className='text-sm font-medium'>{t('Low points reminder')}</h5>
+            <SettingsControlChildren className='space-y-2 pb-1'>
+              <p className='text-muted-foreground text-xs'>
+                {t(
+                  'Set a reminder threshold (points) for each point type. Leave empty to disable reminders for that type.'
+                )}
+              </p>
+              {pointTypesError && (
+                <p className='text-muted-foreground text-xs'>
+                  {t('Failed to load point types')}
+                </p>
+              )}
+              {pointTypes.map((pointType) => (
+                <div key={pointType.id} className='space-y-1.5'>
+                  <Label htmlFor={`point-threshold-${pointType.id}`}>
+                    {pointType.name}
+                  </Label>
+                  <Input
+                    id={`point-threshold-${pointType.id}`}
+                    type='number'
+                    className='h-9'
+                    min={0}
+                    step={1}
+                    value={settings.point_warning_thresholds[pointType.id] ?? ''}
+                    onChange={(e) =>
+                      updatePointThreshold(pointType.id, e.target.value)
+                    }
+                    placeholder={t('Threshold')}
+                  />
+                </div>
+              ))}
+            </SettingsControlChildren>
+          </div>
           <SettingsSwitchField
             controlId='channelTestRuleNotify'
             label={t('Channel test rule notifications')}

@@ -114,6 +114,33 @@ type PointLedger struct {
 
 func (PointLedger) TableName() string { return "point_ledger" }
 
+// GetPointTypeName returns the display name of a point type. It backs
+// notification rendering; callers fall back to a placeholder on error.
+func GetPointTypeName(id int64) (string, error) {
+	var pt PointType
+	if err := DB.Select("name").Where("id = ?", id).First(&pt).Error; err != nil {
+		return "", err
+	}
+	return pt.Name, nil
+}
+
+// PointTypeIDsExist reports which of the given IDs are registered point types.
+// It backs user-setting validation so a threshold can only reference a real type.
+func PointTypeIDsExist(ids []int64) (map[int64]bool, error) {
+	existing := make(map[int64]bool, len(ids))
+	if len(ids) == 0 {
+		return existing, nil
+	}
+	var found []int64
+	if err := DB.Model(&PointType{}).Where("id IN ?", ids).Pluck("id", &found).Error; err != nil {
+		return nil, err
+	}
+	for _, id := range found {
+		existing[id] = true
+	}
+	return existing, nil
+}
+
 type PointFreeze struct {
 	Id              int64  `json:"id" gorm:"primaryKey"`
 	AccountId       int64  `json:"account_id" gorm:"not null;index:idx_point_freezes_account_status,priority:1"`

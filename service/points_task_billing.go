@@ -27,6 +27,7 @@ func settlePointsTask(task *model.Task, target int, event string) (*model.PointB
 		task.Quota = int(result.Call.BookedQuota)
 		task.AppliedOutcomeVersion = task.OutcomeVersion
 		model.SyncPointCallCaches(result.Call.UserID, result.Call.TokenID)
+		checkAndSendPointWarningNotifyForUser(task.UserId, result.BalanceChanges)
 	}
 	return result, err
 }

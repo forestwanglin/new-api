@@ -95,6 +95,18 @@ type PointBillingResult struct {
 	Metadata   PointBillingMetadata
 	QuotaDelta int64
 	Replayed   bool
+	// BalanceChanges records the net available-points decrease per account for
+	// this settlement. Replayed events carry none, so consumers never notify twice.
+	BalanceChanges []PointBalanceChange
+}
+
+// PointBalanceChange is the net available-points movement of one account across
+// a single committed settlement. Before is the balance prior to the settlement's
+// mutations; After is the balance once they are applied.
+type PointBalanceChange struct {
+	PointTypeID int64
+	Before      int64
+	After       int64
 }
 
 func PointCallPoints(quota int64, rate, unit string) (int64, error) {
@@ -652,6 +664,10 @@ func SetPointCallTarget(id, event string, target int, final, fee bool, guard fun
 		if e != nil {
 			return e
 		}
+		initialAvailable := make(map[int64]int64, len(accounts))
+		for typeID, account := range accounts {
+			initialAvailable[typeID] = account.AvailablePoints
+		}
 		heldBefore := make([]int64, len(a))
 		for i := range a {
 			heldBefore[i] = a[i].Held
@@ -799,7 +815,13 @@ func SetPointCallTarget(id, event string, target int, final, fee bool, guard fun
 				return e
 			}
 		}
-		out = &PointBillingResult{Call: *c, Metadata: meta, QuotaDelta: total - oldTotal}
+		var balanceChanges []PointBalanceChange
+		for typeID, account := range accounts {
+			if before, ok := initialAvailable[typeID]; ok && account.AvailablePoints < before {
+				balanceChanges = append(balanceChanges, PointBalanceChange{PointTypeID: typeID, Before: before, After: account.AvailablePoints})
+			}
+		}
+		out = &PointBillingResult{Call: *c, Metadata: meta, QuotaDelta: total - oldTotal, BalanceChanges: balanceChanges}
 		return nil
 	})
 	return out, err

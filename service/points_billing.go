@@ -153,6 +153,7 @@ func (s *BillingSession) pointsSettle(target int, final bool) error {
 		return err
 	}
 	model.SyncPointCallCaches(result.Call.UserID, result.Call.TokenID)
+	checkAndSendPointWarningNotify(s.relayInfo, result.BalanceChanges)
 	s.pointsEventSequence++
 	s.recordPointsMetadata(&result.Metadata)
 	s.settled = final

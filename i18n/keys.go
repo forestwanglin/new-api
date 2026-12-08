@@ -99,6 +99,14 @@ const (
 	MsgNotifyQuotaLowEmail             = "notify.quota_low_email"
 )
 
+// Low-points notices, in the recipient's saved language
+const (
+	MsgNotifyPointLowTitle  = "notify.point_low_title"
+	MsgNotifyPointLowBark   = "notify.point_low_bark"
+	MsgNotifyPointLowGotify = "notify.point_low_gotify"
+	MsgNotifyPointLowEmail  = "notify.point_low_email"
+)
+
 // Channel notices sent to administrators who receive them and to model update
 // watchers
 const (
