@@ -444,41 +444,45 @@ export function NotificationSettings({
               )}
             </>
           )}
-          <div className='pp-field'>
-            <span className='pp-label'>{t('Low points reminder')}</span>
-            <div>
-              <SettingsControlChildren className='space-y-2 pb-1'>
+          <div className='space-y-2.5'>
+            <div className='flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'>
+              <div className='min-w-0 space-y-0.5'>
+                <Label className='text-sm font-medium'>
+                  {t('Low points reminder')}
+                </Label>
                 <p className='text-muted-foreground text-xs'>
                   {t(
                     'Set a reminder threshold (points) for each point type. Leave empty to disable reminders for that type.'
                   )}
                 </p>
-                {pointTypesError && (
-                  <p className='text-muted-foreground text-xs'>
-                    {t('Failed to load point types')}
-                  </p>
-                )}
-                {pointTypes.map((pointType) => (
-                  <div key={pointType.id} className='space-y-1.5'>
-                    <Label className='pp-label' htmlFor={`pp-point-threshold-${pointType.id}`}>
-                      {pointType.name}
-                    </Label>
-                    <Input
-                      className='pp-input'
-                      id={`pp-point-threshold-${pointType.id}`}
-                      type='number'
-                      min={0}
-                      step={1}
-                      value={settings.point_warning_thresholds[pointType.id] ?? ''}
-                      onChange={(e) =>
-                        updatePointThreshold(pointType.id, e.target.value)
-                      }
-                      placeholder={t('Threshold')}
-                    />
-                  </div>
-                ))}
-              </SettingsControlChildren>
+              </div>
             </div>
+            <SettingsControlChildren className='space-y-1.5 pb-1'>
+              {pointTypesError && (
+                <p className='text-muted-foreground text-xs'>
+                  {t('Failed to load point types')}
+                </p>
+              )}
+              {pointTypes.map((pointType) => (
+                <div key={pointType.id} className='space-y-1.5'>
+                  <Label htmlFor={`pp-point-threshold-${pointType.id}`}>
+                    {pointType.name}
+                  </Label>
+                  <Input
+                    className='pp-input'
+                    id={`pp-point-threshold-${pointType.id}`}
+                    type='number'
+                    min={0}
+                    step={1}
+                    value={settings.point_warning_thresholds[pointType.id] ?? ''}
+                    onChange={(e) =>
+                      updatePointThreshold(pointType.id, e.target.value)
+                    }
+                    placeholder={t('Threshold')}
+                  />
+                </div>
+              ))}
+            </SettingsControlChildren>
           </div>
           <SettingsSwitchField
             controlId='pp-channel-test-rule-notify'

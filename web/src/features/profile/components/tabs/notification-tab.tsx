@@ -407,13 +407,19 @@ export function NotificationTab({
             </>
           )}
           <div className='space-y-2.5'>
-            <h5 className='text-sm font-medium'>{t('Low points reminder')}</h5>
-            <SettingsControlChildren className='space-y-2 pb-1'>
-              <p className='text-muted-foreground text-xs'>
-                {t(
-                  'Set a reminder threshold (points) for each point type. Leave empty to disable reminders for that type.'
-                )}
-              </p>
+            <div className='flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'>
+              <div className='min-w-0 space-y-0.5'>
+                <Label className='text-sm font-medium'>
+                  {t('Low points reminder')}
+                </Label>
+                <p className='text-muted-foreground text-xs'>
+                  {t(
+                    'Set a reminder threshold (points) for each point type. Leave empty to disable reminders for that type.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <SettingsControlChildren className='space-y-1.5 pb-1'>
               {pointTypesError && (
                 <p className='text-muted-foreground text-xs'>
                   {t('Failed to load point types')}
