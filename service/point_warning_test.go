@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func boolPtr(b bool) *bool { return &b }
+
 func TestPointWarningDue(t *testing.T) {
 	setting := func(thresholds map[string]int64) dto.UserSetting {
 		return dto.UserSetting{PointWarningThresholds: thresholds}
@@ -31,6 +33,8 @@ func TestPointWarningDue(t *testing.T) {
 		{"zero threshold crosses into negative", setting(thresholds), model.PointBalanceChange{PointTypeID: 2, Before: 5, After: -1}, true},
 		{"zero threshold at zero does not cross", setting(thresholds), model.PointBalanceChange{PointTypeID: 2, Before: 10, After: 0}, false},
 		{"no thresholds configured", setting(nil), model.PointBalanceChange{PointTypeID: 1, Before: 150, After: 50}, false},
+		{"master switch off suppresses reminder", dto.UserSetting{PointWarningThresholds: thresholds, PointWarningEnabled: boolPtr(false)}, model.PointBalanceChange{PointTypeID: 1, Before: 150, After: 50}, false},
+		{"master switch on keeps reminder", dto.UserSetting{PointWarningThresholds: thresholds, PointWarningEnabled: boolPtr(true)}, model.PointBalanceChange{PointTypeID: 1, Before: 150, After: 50}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

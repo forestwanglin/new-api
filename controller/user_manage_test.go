@@ -725,6 +725,8 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 	}
 }
 
+func boolPtr(b bool) *bool { return &b }
+
 func TestUpdateUserSettingPointWarningThresholds(t *testing.T) {
 	db := setupManageUserTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.PointType{}))
@@ -778,5 +780,31 @@ func TestUpdateUserSettingPointWarningThresholds(t *testing.T) {
 	t.Run("absent field keeps stored thresholds", func(t *testing.T) {
 		got := call(base + `}`)
 		assert.Equal(t, map[string]int64{"101": 500}, got.PointWarningThresholds)
+	})
+	t.Run("saves master switch off", func(t *testing.T) {
+		got := call(base + `,"point_warning_enabled":false}`)
+		require.NotNil(t, got.PointWarningEnabled)
+		assert.False(t, *got.PointWarningEnabled)
+	})
+	t.Run("saves master switch on", func(t *testing.T) {
+		got := call(base + `,"point_warning_enabled":true}`)
+		require.NotNil(t, got.PointWarningEnabled)
+		assert.True(t, *got.PointWarningEnabled)
+	})
+	t.Run("absent master switch keeps stored value", func(t *testing.T) {
+		stored2 := dto.UserSetting{NotifyType: dto.NotifyTypeEmail, PointWarningThresholds: map[string]int64{"101": 500}, PointWarningEnabled: boolPtr(false)}
+		setting2, err := common.Marshal(stored2)
+		require.NoError(t, err)
+		require.NoError(t, db.Model(&model.User{}).Where("id = ?", user.Id).Update("setting", string(setting2)).Error)
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPut, "/api/user/setting", strings.NewReader(base + `}`))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("id", user.Id)
+		UpdateUserSetting(c)
+		require.NoError(t, db.First(&user, user.Id).Error)
+		got := user.GetSetting()
+		require.NotNil(t, got.PointWarningEnabled)
+		assert.False(t, *got.PointWarningEnabled)
 	})
 }

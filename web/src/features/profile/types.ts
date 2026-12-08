@@ -104,6 +104,8 @@ export interface UserSettings {
   quota_warning_enabled?: boolean
   /** Per-point-type low-points reminder thresholds; key is point_type_id, value is points. Absent/empty means off */
   point_warning_thresholds?: Record<string, number>
+  /** Receive low-points reminders; absent means on */
+  point_warning_enabled?: boolean
   /** Webhook URL */
   webhook_url?: string
   /** Webhook secret */
@@ -167,6 +169,7 @@ export interface UpdateUserSettingsRequest {
   quota_warning_threshold?: number
   quota_warning_enabled?: boolean
   point_warning_thresholds?: Record<string, number>
+  point_warning_enabled?: boolean
   webhook_url?: string
   webhook_secret?: string
   notification_email?: string

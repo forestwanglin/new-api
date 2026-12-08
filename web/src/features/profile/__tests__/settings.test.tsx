@@ -351,4 +351,78 @@ describe('notifications a user receives', () => {
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ channel_notify_enabled: true })
   })
+
+  it('the points reminder master switch defaults on, hides its thresholds when off, and the title collapses them', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/points/wallet/self') {
+        return {
+          data: {
+            success: true,
+            data: {
+              balances: [
+                {
+                  point_type_id: '101',
+                  code: 'GENERAL',
+                  name: 'General',
+                  available_points: '500',
+                  frozen_points: '0',
+                },
+              ],
+              pending_gpt_points: null,
+              pending_invitation_rewards: [],
+              source_summaries: [],
+            },
+          },
+        }
+      }
+      return {
+        data: {
+          success: true,
+          data: {
+            ...profile,
+            role: ROLE.USER,
+            setting: JSON.stringify({ notify_type: 'email' }),
+          },
+        },
+      }
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const onUpdate = renderNotificationTab(ROLE.USER, { notify_type: 'email' })
+
+    const title = screen.getByRole('button', { name: /Low points reminder/ })
+    expect(
+      screen.getByRole('switch', { name: 'Low points reminder' })
+    ).toBeChecked()
+    expect(title).toHaveAttribute('aria-expanded', 'true')
+    // 钱包数据异步加载，等待按类型阈值输入渲染。
+    await waitFor(() =>
+      expect(
+        screen.getByRole('spinbutton', { name: 'General' })
+      ).toBeInTheDocument()
+    )
+
+    // 点击标题折叠/展开按类型阈值配置。
+    fireEvent.click(title)
+    expect(title).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('spinbutton', { name: 'General' })
+    ).not.toBeInTheDocument()
+    fireEvent.click(title)
+    expect(title).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('spinbutton', { name: 'General' })
+    ).toBeInTheDocument()
+
+    // 总开关关闭时隐藏配置区并保存开关。
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Low points reminder' })
+    )
+    expect(
+      screen.queryByRole('spinbutton', { name: 'General' })
+    ).not.toBeInTheDocument()
+    await save(onUpdate)
+    expect(sentBody(put)).toMatchObject({ point_warning_enabled: false })
+  })
 })

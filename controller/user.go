@@ -1353,6 +1353,7 @@ type UpdateUserSettingRequest struct {
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
 	RecordIpLog                      bool    `json:"record_ip_log"`
 	PointWarningThresholds           map[string]int64 `json:"point_warning_thresholds,omitempty"`
+	PointWarningEnabled              *bool   `json:"point_warning_enabled,omitempty"`
 }
 
 func UpdateUserSetting(c *gin.Context) {
@@ -1483,6 +1484,9 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 	if req.PointWarningThresholds != nil {
 		settings.PointWarningThresholds = req.PointWarningThresholds
+	}
+	if req.PointWarningEnabled != nil {
+		settings.PointWarningEnabled = req.PointWarningEnabled
 	}
 	if user.Role >= common.RoleAdminUser {
 		if req.UpstreamModelUpdateNotifyEnabled != nil {

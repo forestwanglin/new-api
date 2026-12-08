@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Bell, Loader2, Mail, Server, Webhook } from 'lucide-react'
+import { Bell, ChevronDown, Loader2, Mail, Server, Webhook } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -41,6 +41,7 @@ import {
 } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { ROLE } from '@/lib/roles'
+import { cn } from '@/lib/utils'
 
 import { updateUserSettings } from '../../api'
 import { NOTIFICATION_METHODS } from '../../constants'
@@ -83,6 +84,9 @@ export function NotificationTab({
     { id: string; name: string }[]
   >([])
   const [pointTypesError, setPointTypesError] = useState(false)
+  // Collapsing the per-type thresholds is a view preference only; the master
+  // switch below is the persisted setting.
+  const [pointSettingsOpen, setPointSettingsOpen] = useState(true)
 
   // Update form field helper
   const updateField = useCallback(
@@ -181,6 +185,8 @@ export function NotificationTab({
   // Switches the user never chose: reminders stay on, and root alone gets
   // channel notifications.
   const quotaWarningEnabled = settings.quota_warning_enabled ?? true
+  const pointWarningEnabled = settings.point_warning_enabled ?? true
+  const pointSettingsVisible = pointWarningEnabled && pointSettingsOpen
   const channelNotifyEnabled =
     settings.channel_notify_enabled ?? role >= ROLE.SUPER_ADMIN
   const tokensOnly = getCurrencyDisplay().meta.kind === 'tokens'
@@ -408,43 +414,69 @@ export function NotificationTab({
           )}
           <div className='space-y-2.5'>
             <div className='flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'>
-              <div className='min-w-0 space-y-0.5'>
-                <Label className='text-sm font-medium'>
+              <button
+                type='button'
+                onClick={() => setPointSettingsOpen((open) => !open)}
+                aria-expanded={pointSettingsVisible}
+                aria-controls='point-warning-thresholds'
+                className='min-w-0 space-y-0.5 text-left'
+              >
+                <span className='flex items-center gap-1.5 text-sm font-medium'>
+                  <ChevronDown
+                    className={cn(
+                      'h-4 w-4 shrink-0 transition-transform',
+                      !pointSettingsVisible && '-rotate-90'
+                    )}
+                  />
                   {t('Low points reminder')}
-                </Label>
+                </span>
                 <p className='text-muted-foreground text-xs'>
                   {t(
                     'Set a reminder threshold (points) for each point type. Leave empty to disable reminders for that type.'
                   )}
                 </p>
-              </div>
+              </button>
+              <Switch
+                id='pointWarningEnabled'
+                aria-label={t('Low points reminder')}
+                className='shrink-0'
+                checked={pointWarningEnabled}
+                onCheckedChange={(checked) =>
+                  updateField('point_warning_enabled', checked)
+                }
+              />
             </div>
-            <SettingsControlChildren className='space-y-1.5 pb-1'>
-              {pointTypesError && (
-                <p className='text-muted-foreground text-xs'>
-                  {t('Failed to load point types')}
-                </p>
-              )}
-              {pointTypes.map((pointType) => (
-                <div key={pointType.id} className='space-y-1.5'>
-                  <Label htmlFor={`point-threshold-${pointType.id}`}>
-                    {pointType.name}
-                  </Label>
-                  <Input
-                    id={`point-threshold-${pointType.id}`}
-                    type='number'
-                    className='h-9'
-                    min={0}
-                    step={1}
-                    value={settings.point_warning_thresholds[pointType.id] ?? ''}
-                    onChange={(e) =>
-                      updatePointThreshold(pointType.id, e.target.value)
-                    }
-                    placeholder={t('Threshold')}
-                  />
-                </div>
-              ))}
-            </SettingsControlChildren>
+            {pointSettingsVisible && (
+              <SettingsControlChildren
+                id='point-warning-thresholds'
+                className='space-y-1.5 pb-1'
+              >
+                {pointTypesError && (
+                  <p className='text-muted-foreground text-xs'>
+                    {t('Failed to load point types')}
+                  </p>
+                )}
+                {pointTypes.map((pointType) => (
+                  <div key={pointType.id} className='space-y-1.5'>
+                    <Label htmlFor={`point-threshold-${pointType.id}`}>
+                      {pointType.name}
+                    </Label>
+                    <Input
+                      id={`point-threshold-${pointType.id}`}
+                      type='number'
+                      className='h-9'
+                      min={0}
+                      step={1}
+                      value={settings.point_warning_thresholds[pointType.id] ?? ''}
+                      onChange={(e) =>
+                        updatePointThreshold(pointType.id, e.target.value)
+                      }
+                      placeholder={t('Threshold')}
+                    />
+                  </div>
+                ))}
+              </SettingsControlChildren>
+            )}
           </div>
           <SettingsSwitchField
             controlId='channelTestRuleNotify'

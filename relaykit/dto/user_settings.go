@@ -5,6 +5,7 @@ type UserSetting struct {
 	QuotaWarningThreshold            float64 `json:"quota_warning_threshold,omitempty"`              // QuotaWarningThreshold 额度预警阈值
 	QuotaWarningEnabled              *bool   `json:"quota_warning_enabled,omitempty"`                // 是否接收余额不足提醒，未设置时接收
 	PointWarningThresholds           map[string]int64 `json:"point_warning_thresholds,omitempty"`    // 积分不足提醒阈值，key 为 point_type ID 字符串，value 为积分阈值；空表示未配置
+	PointWarningEnabled              *bool   `json:"point_warning_enabled,omitempty"`                // 是否接收积分不足提醒，未设置时接收
 	WebhookUrl                       string  `json:"webhook_url,omitempty"`                          // WebhookUrl webhook地址
 	WebhookSecret                    string  `json:"webhook_secret,omitempty"`                       // WebhookSecret webhook密钥
 	NotificationEmail                string  `json:"notification_email,omitempty"`                   // NotificationEmail 通知邮箱地址

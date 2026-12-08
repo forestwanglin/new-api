@@ -63,6 +63,9 @@ func checkAndSendPointWarningNotifyForUser(userId int, changes []model.PointBala
 // already below the threshold earns nothing more until a top-up lifts it back
 // above, so a user gets one reminder per drop.
 func pointWarningDue(userSetting dto.UserSetting, change model.PointBalanceChange) bool {
+	if userSetting.PointWarningEnabled != nil && !*userSetting.PointWarningEnabled {
+		return false
+	}
 	threshold, ok := userSetting.PointWarningThresholds[strconv.FormatInt(change.PointTypeID, 10)]
 	if !ok {
 		return false
