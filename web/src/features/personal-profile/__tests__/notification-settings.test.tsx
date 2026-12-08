@@ -40,18 +40,32 @@ const profile = {
 
 beforeEach(() => {
   useAuthStore.getState().auth.setUser(profile)
-  vi.spyOn(api, 'get').mockImplementation(async (url) => ({
-    data: {
-      success: true,
-      data: url.endsWith('/status')
-        ? {
-            bound: true,
-            phone_masked: '138****8000',
-            verification_required: false,
-          }
-        : profile,
-    },
-  }))
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    let data: unknown = profile
+    if (url.endsWith('/status')) {
+      data = {
+        bound: true,
+        phone_masked: '138****8000',
+        verification_required: false,
+      }
+    } else if (url.endsWith('/points/wallet/self')) {
+      data = {
+        balances: [
+          {
+            point_type_id: '101',
+            code: 'GENERAL',
+            name: 'General',
+            available_points: '500',
+            frozen_points: '0',
+          },
+        ],
+        pending_gpt_points: null,
+        pending_invitation_rewards: [],
+        source_summaries: [],
+      }
+    }
+    return { data: { success: true, data } }
+  })
 })
 afterEach(() => {
   cleanup()
@@ -146,4 +160,54 @@ it('saves the channel test rule notification opt-in', async () => {
     put.mock.calls[0][1]
   ) as Record<string, unknown>
   expect(body.channel_test_rule_notify_enabled).toBe(true)
+})
+
+it('the points reminder master switch defaults on, collapses via the title and hides thresholds when off', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  renderProfile()
+  await screen.findByLabelText('Nickname')
+  await user.click(screen.getByRole('tab', { name: 'Notification Settings' }))
+
+  const title = await screen.findByRole('button', {
+    name: /Low points reminder/,
+  })
+  expect(
+    screen.getByRole('switch', { name: /Low points reminder/ })
+  ).toBeChecked()
+  expect(title).toHaveAttribute('aria-expanded', 'true')
+  await waitFor(() =>
+    expect(
+      screen.getByRole('spinbutton', { name: 'General' })
+    ).toBeInTheDocument()
+  )
+
+  // 点击标题折叠/展开按类型阈值配置。
+  await user.click(title)
+  expect(title).toHaveAttribute('aria-expanded', 'false')
+  expect(
+    screen.queryByRole('spinbutton', { name: 'General' })
+  ).not.toBeInTheDocument()
+  await user.click(title)
+  expect(
+    screen.getByRole('spinbutton', { name: 'General' })
+  ).toBeInTheDocument()
+
+  // 总开关关闭时隐藏配置区并保存开关。
+  await user.click(
+    screen.getByRole('switch', { name: /Low points reminder/ })
+  )
+  expect(
+    screen.queryByRole('spinbutton', { name: 'General' })
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/user/setting', expect.anything())
+  )
+  const body = structuredClone(
+    put.mock.calls[0][1]
+  ) as Record<string, unknown>
+  expect(body.point_warning_enabled).toBe(false)
 })
