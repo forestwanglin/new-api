@@ -21,14 +21,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { listPlans } from '@/features/custom-subscriptions/api'
 import { formatPlanPrice } from '@/features/custom-subscriptions/lib/format'
 import { getSubscriptionPaymentMethods } from '@/features/subscriptions-custom/api'
@@ -43,6 +37,10 @@ import {
   createAdminSubscriptionOrder,
   type AdminSubscriptionOrderInput,
 } from './api'
+import { AmountPaymentCard } from './components/amount-payment-card'
+import { OrderSummaryCard } from './components/order-summary-card'
+import { PlanSelectCard } from './components/plan-select-card'
+import { UserSelectCard } from './components/user-select-card'
 import { minorToYuanString, validateAmountYuan } from './lib/amount'
 
 // The backend request-id pattern is ^[A-Za-z0-9_-]{8,64}$; keep it dash-free.
@@ -162,63 +160,21 @@ export function AdminSubscriptionGrant() {
     mutation.mutate(payload)
   }
 
-  function renderPlanList() {
-    if (plansQuery.isError) {
-      return (
-        <ErrorState
-          onRetry={() => void plansQuery.refetch()}
-          description={t('Failed to load plans')}
-          className='min-h-[120px]'
-        />
-      )
-    }
-    if (plansQuery.isLoading) {
-      return <p className='text-muted-foreground text-sm'>{t('Loading')}</p>
-    }
-    if (plans.length === 0) {
-      return (
-        <p className='text-muted-foreground text-sm'>
-          {t('No plans available')}
-        </p>
-      )
-    }
-    return (
-      <div className='flex flex-col gap-1'>
-        {plans.map((plan) => (
-          <button
-            key={plan.id}
-            type='button'
-            aria-pressed={plan.id === selectedPlanId}
-            className={
-              plan.id === selectedPlanId
-                ? 'border-primary bg-accent rounded-md border px-3 py-2 text-left'
-                : 'hover:bg-accent rounded-md border border-transparent px-3 py-2 text-left'
-            }
-            onClick={() => setSelectedPlanId(plan.id)}
-          >
-            <span className='flex flex-wrap items-center gap-2'>
-              <span className='font-medium'>{plan.title}</span>
-              <span className='text-muted-foreground text-xs'>{plan.code}</span>
-              <Badge variant={plan.enabled ? 'default' : 'destructive'}>
-                {plan.enabled ? t('Enabled') : t('Disabled')}
-              </Badge>
-              <span className='text-sm'>
-                {formatPlanPrice(plan.price_amount_minor)}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
-    )
+  const isCustomPrice =
+    selectedPlan != null && amount !== '' && amount !== defaultAmount
+  // An empty amount still orders at the plan price, so the summary falls back.
+  let summaryAmount: string | null = null
+  if (selectedPlan) {
+    summaryAmount = amount !== '' ? amount : defaultAmount
   }
 
   return (
-    <SectionPageLayout fixedContent>
+    <SectionPageLayout>
       <SectionPageLayout.Title>
         {t('Admin subscription grant')}
       </SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='flex w-full max-w-3xl flex-col gap-6'>
+        <div className='mx-auto flex w-full max-w-6xl flex-col gap-4'>
           <p className='text-muted-foreground text-sm'>
             {t(
               'Grant a subscription to any user with an optional custom order amount. Quota and points still follow the plan rules.'
@@ -234,110 +190,67 @@ export function AdminSubscriptionGrant() {
             </Alert>
           )}
 
-          <section className='flex flex-col gap-2'>
-            <Label>{t('Target user')}</Label>
-            {selectedUser ? (
-              <div className='flex items-center gap-2'>
-                <Badge variant='secondary'>{userLabel(selectedUser)}</Badge>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => setSelectedUser(null)}
-                >
-                  {t('Clear')}
-                </Button>
-              </div>
-            ) : (
-              <>
-                <Input
-                  value={userKeyword}
-                  onChange={(event) => setUserKeyword(event.target.value)}
-                  placeholder={t('Search users by username or display name')}
-                  aria-label={t('Target user')}
-                />
-                {usersQuery.isError && (
-                  <p className='text-destructive text-sm'>
-                    {t('Failed to search users')}
-                  </p>
-                )}
-                {usersQuery.data?.data?.items.length === 0 && (
-                  <p className='text-muted-foreground text-sm'>
-                    {t('No users found')}
-                  </p>
-                )}
-                <div className='flex flex-col gap-1'>
-                  {usersQuery.data?.data?.items.map((user) => (
-                    <button
-                      key={user.id}
-                      type='button'
-                      className='hover:bg-accent hover:text-accent-foreground rounded-md px-2 py-1 text-left text-sm'
-                      onClick={() => {
-                        setSelectedUser(user)
-                        setUserKeyword('')
-                      }}
-                    >
-                      {userLabel(user)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-
-          <section className='flex flex-col gap-2'>
-            <Label>{t('Plan')}</Label>
-            {renderPlanList()}
-          </section>
-
-          <section className='flex flex-col gap-2'>
-            <Label htmlFor='admin-grant-amount'>{t('Amount (CNY yuan)')}</Label>
-            <Input
-              id='admin-grant-amount'
-              value={amount}
-              inputMode='decimal'
-              disabled={!selectedPlan}
-              onChange={(event) => {
-                setAmount(event.target.value)
-                setValidationError(null)
-              }}
+          <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]'>
+            <div className='flex min-w-0 flex-col gap-4'>
+              <UserSelectCard
+                selectedUser={selectedUser}
+                keyword={userKeyword}
+                onKeywordChange={setUserKeyword}
+                onSelectUser={(user) => {
+                  setSelectedUser(user)
+                  setUserKeyword('')
+                }}
+                onChangeUser={() => setSelectedUser(null)}
+                searchError={usersQuery.isError}
+                candidates={usersQuery.data?.data?.items}
+              />
+              <PlanSelectCard
+                plans={plans}
+                selectedPlanId={selectedPlanId}
+                onSelectPlan={setSelectedPlanId}
+                isLoading={plansQuery.isLoading}
+                isError={plansQuery.isError}
+                onRetry={() => void plansQuery.refetch()}
+              />
+              <AmountPaymentCard
+                amount={amount}
+                onAmountChange={(value) => {
+                  setAmount(value)
+                  setValidationError(null)
+                }}
+                defaultAmount={defaultAmount}
+                planPriceText={
+                  selectedPlan
+                    ? formatPlanPrice(selectedPlan.price_amount_minor)
+                    : null
+                }
+                planSelected={selectedPlan != null}
+                methods={methods}
+                effectivePaymentMethod={effectivePaymentMethod}
+                onPaymentMethodChange={setPaymentMethod}
+              />
+            </div>
+            <OrderSummaryCard
+              userText={selectedUser ? userLabel(selectedUser) : null}
+              planTitle={selectedPlan?.title ?? null}
+              planCode={selectedPlan?.code ?? null}
+              planPriceText={
+                selectedPlan
+                  ? formatPlanPrice(selectedPlan.price_amount_minor)
+                  : null
+              }
+              paymentMethodName={
+                methods.find((method) => method.type === effectivePaymentMethod)
+                  ?.name ?? null
+              }
+              amountText={summaryAmount}
+              isCustomPrice={isCustomPrice}
+              complianceConfirmed={complianceConfirmed}
+              pending={mutation.isPending}
+              validationError={validationError}
+              requestId={requestId}
+              onSubmit={submit}
             />
-            {selectedPlan && (
-              <p className='text-muted-foreground text-xs'>
-                {t('Plan price: {{price}}', {
-                  price: formatPlanPrice(selectedPlan.price_amount_minor),
-                })}
-              </p>
-            )}
-          </section>
-
-          <section className='flex flex-col gap-2'>
-            <Label htmlFor='admin-grant-payment-method'>
-              {t('Payment Method')}
-            </Label>
-            <NativeSelect
-              id='admin-grant-payment-method'
-              value={effectivePaymentMethod}
-              onChange={(event) => setPaymentMethod(event.target.value)}
-            >
-              {methods.map((method) => (
-                <NativeSelectOption key={method.type} value={method.type}>
-                  {method.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </section>
-
-          {validationError && (
-            <p className='text-destructive text-sm'>{validationError}</p>
-          )}
-
-          <div>
-            <Button
-              onClick={submit}
-              disabled={!complianceConfirmed || mutation.isPending}
-            >
-              {t('Create order and pay')}
-            </Button>
           </div>
         </div>
       </SectionPageLayout.Content>

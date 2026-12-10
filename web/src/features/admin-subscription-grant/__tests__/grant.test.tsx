@@ -270,4 +270,128 @@ describe('admin subscription grant page', () => {
     expect(payload).not.toHaveProperty('amount')
     expect(payload).toMatchObject({ plan_id: '1', user_id: '42' })
   })
+
+  it('shows the selected user as a chip and returns to search when changed', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectUser(user)
+    expect(screen.getByText('User ID #42')).toBeVisible()
+    expect(
+      screen.queryByPlaceholderText('Search users by username or display name')
+    ).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Change user' }))
+    expect(
+      await screen.findByPlaceholderText(
+        'Search users by username or display name'
+      )
+    ).toBeVisible()
+  })
+
+  it('marks the selected plan card with a pressed state', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectPlan(user)
+    const selected = await screen.findByRole('button', { name: /Basic plan/ })
+    expect(selected).toHaveAttribute('aria-pressed', 'true')
+    const other = screen.getByRole('button', { name: /Legacy plan/ })
+    expect(other).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('restores the plan price through the original-price shortcut', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectUser(user)
+    await selectPlan(user)
+    const amount = screen.getByLabelText('Amount (CNY yuan)')
+    await user.clear(amount)
+    await user.type(amount, '150.00')
+    await user.click(
+      screen.getByRole('button', { name: 'Original price ¥ 0.29' })
+    )
+    expect(amount).toHaveValue('0.29')
+  })
+
+  it('warns in the summary while the amount differs from the plan price', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectUser(user)
+    await selectPlan(user)
+    expect(
+      screen.queryByText(
+        'This is a custom-price order. The amount due differs from the plan price; make sure you are authorized.'
+      )
+    ).toBeNull()
+    const amount = screen.getByLabelText('Amount (CNY yuan)')
+    await user.clear(amount)
+    await user.type(amount, '150.00')
+    expect(
+      await screen.findByText(
+        'This is a custom-price order. The amount due differs from the plan price; make sure you are authorized.'
+      )
+    ).toBeVisible()
+    expect(screen.getByText('Custom price 150.00')).toBeVisible()
+  })
+
+  it('summarizes the current selection in the order summary sidebar', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectUser(user)
+    await selectPlan(user)
+    const summary = screen
+      .getByText('Order summary')
+      .closest('[data-slot=card]')
+    expect(summary).toBeTruthy()
+    expect(summary).toHaveTextContent('alice (Alice) #42')
+    expect(summary).toHaveTextContent('Basic plan')
+    expect(summary).toHaveTextContent('basic')
+    expect(summary).toHaveTextContent('¥ 0.29')
+    expect(summary).toHaveTextContent('Alipay')
+    expect(summary).toHaveTextContent('0.29')
+  })
+
+  it('submits the clicked payment method', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectUser(user)
+    await selectPlan(user)
+    await user.click(screen.getByRole('button', { name: 'WeChat Pay' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Create order and pay' })
+    )
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    const payload = vi.mocked(api.post).mock.calls[0][1] as Record<
+      string,
+      unknown
+    >
+    expect(payload).toMatchObject({ payment_method: 'wxpay' })
+  })
+
+  it('disables the submit button while the order request is pending', async () => {
+    const user = userEvent.setup()
+    let resolvePost: (value: unknown) => void = () => {}
+    vi.mocked(api.post).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePost = resolve
+        }) as unknown as ReturnType<typeof api.post>
+    )
+    renderPage()
+    await selectUser(user)
+    await selectPlan(user)
+    const submitButton = screen.getByRole('button', {
+      name: 'Create order and pay',
+    })
+    await user.click(submitButton)
+    await waitFor(() => expect(submitButton).toBeDisabled())
+    resolvePost({
+      data: {
+        success: true,
+        data: {
+          trade_no: 'T1',
+          status: 'paid',
+        },
+      },
+    })
+    await waitFor(() => expect(submitButton).toBeEnabled())
+  })
 })
