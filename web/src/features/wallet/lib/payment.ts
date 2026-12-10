@@ -57,6 +57,21 @@ function isSafariBrowser(): boolean {
 }
 
 /**
+ * Check if running inside an in-app webview (WeChat / Alipay).
+ * In-app browsers block new-window requests (form target=_blank / window.open),
+ * and the user gesture is already lost by the time the payment form is built
+ * (async order creation), so the form must submit in the same tab.
+ */
+function isInAppBrowser(): boolean {
+  const ua = navigator.userAgent
+  return (
+    /MicroMessenger/i.test(ua) ||
+    /AlipayClient/i.test(ua) ||
+    /AliApp\(AP/i.test(ua)
+  )
+}
+
+/**
  * Submit payment form (for non-Stripe payments)
  */
 export function submitPaymentForm(
@@ -67,8 +82,9 @@ export function submitPaymentForm(
   form.action = url
   form.method = 'POST'
 
-  // Don't open in new tab for Safari
-  if (!isSafariBrowser()) {
+  // Don't open in new tab for Safari or in-app browsers (new windows are
+  // blocked there, which silently drops the payment navigation)
+  if (!isSafariBrowser() && !isInAppBrowser()) {
     form.target = '_blank'
   }
 
