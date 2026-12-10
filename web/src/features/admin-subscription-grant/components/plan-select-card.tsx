@@ -61,7 +61,7 @@ export function PlanSelectCard(props: PlanSelectCardProps) {
       )
     }
     return (
-      <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3'>
+      <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'>
         {props.plans.map((plan) => {
           const selected = plan.id === props.selectedPlanId
           return (
