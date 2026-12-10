@@ -95,6 +95,59 @@ func TestCustomSubscriptionPaymentDatabaseMatrix(t *testing.T) {
 				require.NoError(t, db.Model(&TopUp{}).Where("user_id = ?", 110).Count(&count).Error)
 				assert.Zero(t, count)
 			})
+			t.Run("admin_override_amount_and_disabled_plan", func(t *testing.T) {
+				user := User{Id: 130, Username: "buyer-130", AffCode: "aff-130", Group: "default", Quota: 7}
+				require.NoError(t, db.Create(&user).Error)
+				// Override amount applies to the order while quota still follows the plan price.
+				override := int64(1)
+				order, err := CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 130, PlanID: plan.Id, PlanVersion: 1, RequestID: "request-130", PaymentMethod: "alipay", AmountOverrideMinor: &override})
+				require.NoError(t, err)
+				assert.EqualValues(t, 1, order.AmountDueMinor)
+				assert.EqualValues(t, 1500, order.QuotaToCredit)
+				// Request-key replay with the same effective amount returns the existing order.
+				same, err := CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 130, PlanID: plan.Id, PlanVersion: 1, RequestID: "request-130", PaymentMethod: "alipay", AmountOverrideMinor: &override})
+				require.NoError(t, err)
+				assert.Equal(t, order.Id, same.Id)
+				// A replay presenting a different amount conflicts.
+				other := int64(2)
+				_, err = CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 130, PlanID: plan.Id, PlanVersion: 1, RequestID: "request-130", PaymentMethod: "alipay", AmountOverrideMinor: &other})
+				require.ErrorIs(t, err, ErrCustomSubscriptionCheckoutConflict)
+				// The callback must carry the overridden amount; quota still follows the plan.
+				_, err = SettleCustomSubscriptionPayment(CustomSubscriptionPaymentInput{TradeNo: order.TradeNo, ProviderTradeNo: "provider-130", PaymentMethod: "alipay", AmountMinor: 2})
+				require.ErrorIs(t, err, ErrCustomSubscriptionPaymentMismatch)
+				_, err = SettleCustomSubscriptionPayment(CustomSubscriptionPaymentInput{TradeNo: order.TradeNo, ProviderTradeNo: "provider-130", PaymentMethod: "alipay", AmountMinor: 1})
+				require.NoError(t, err)
+				var credited User
+				require.NoError(t, db.First(&credited, 130).Error)
+				assert.EqualValues(t, 1507, credited.Quota)
+				// Invalid overrides are rejected before any order or payment is created.
+				for _, invalid := range []*int64{func() *int64 { v := int64(0); return &v }(), func() *int64 { v := int64(-1); return &v }(), func() *int64 { v := int64(100_000_001); return &v }()} {
+					_, err = CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 131, PlanID: plan.Id, PlanVersion: 1, RequestID: "request-131", PaymentMethod: "alipay", AmountOverrideMinor: invalid})
+					require.ErrorIs(t, err, ErrCustomSubscriptionCheckoutInvalid)
+				}
+				var count int64
+				require.NoError(t, db.Model(&CustomSubscriptionOrder{}).Where("user_id = ?", 131).Count(&count).Error)
+				assert.Zero(t, count)
+				require.NoError(t, db.Model(&TopUp{}).Where("user_id = ?", 131).Count(&count).Error)
+				assert.Zero(t, count)
+				// The maximum allowed override (1,000,000.00 CNY) is accepted.
+				require.NoError(t, db.Create(&User{Id: 132, Username: "buyer-132", AffCode: "aff-132", Group: "default"}).Error)
+				max := int64(100_000_000)
+				capped, err := CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 132, PlanID: plan.Id, PlanVersion: 1, RequestID: "request-132", PaymentMethod: "alipay", AmountOverrideMinor: &max})
+				require.NoError(t, err)
+				assert.EqualValues(t, 100_000_000, capped.AmountDueMinor)
+				// Disabled plans stay invisible to user checkouts but are orderable by admins.
+				disabled := plan
+				disabled.Id = 0
+				disabled.Code = "disabled-checkout"
+				disabled.Enabled = false
+				require.NoError(t, db.Create(&disabled).Error)
+				_, err = CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 132, PlanID: disabled.Id, PlanVersion: 1, RequestID: "request-133", PaymentMethod: "alipay"})
+				require.ErrorIs(t, err, ErrCustomSubscriptionNotFound)
+				adminOrder, err := CreateCustomSubscriptionCheckout(CustomSubscriptionCheckoutInput{UserID: 132, PlanID: disabled.Id, PlanVersion: 1, RequestID: "request-134", PaymentMethod: "wxpay", AllowDisabledPlan: true})
+				require.NoError(t, err)
+				assert.EqualValues(t, plan.PriceAmountMinor, adminOrder.AmountDueMinor)
+			})
 			t.Run("snapshot_idempotency_atomic_replay", func(t *testing.T) {
 				order := newCheckout(100, "request-100")
 				require.EqualValues(t, 1500, order.QuotaToCredit)

@@ -121,6 +121,118 @@ func CreateCustomSubscriptionOrder(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"trade_no": order.TradeNo, "url": uri, "params": params})
 }
 
+// CreateCustomSubscriptionAdminOrder lets a root administrator create a
+// checkout for any existing user, optionally overriding the order amount and
+// allowing disabled plans. Quota, points and fulfillment still follow the
+// plan rules; only AmountDueMinor is overridden. The route is RootAuth-only.
+func CreateCustomSubscriptionAdminOrder(c *gin.Context) {
+	if !requirePaymentCompliance(c) {
+		return
+	}
+	if len(c.Request.URL.Query()) != 0 || strings.ToLower(c.ContentType()) != "application/json" {
+		common.ApiErrorT(c, "Invalid custom subscription checkout")
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 4096))
+	var fields map[string]common.RawMessage
+	if err != nil || !utf8.Valid(body) || common.Unmarshal(body, &fields) != nil {
+		common.ApiErrorT(c, "Invalid custom subscription checkout")
+		return
+	}
+	allowed := map[string]bool{"plan_id": true, "plan_version": true, "payment_method": true, "request_id": true, "user_id": true, "amount": true}
+	for key, raw := range fields {
+		// encoding/json treats null as a no-op, so reject it explicitly.
+		if !allowed[key] || string(raw) == "null" || !jsonValidString(raw) {
+			common.ApiErrorT(c, "Invalid custom subscription checkout")
+			return
+		}
+	}
+	for _, key := range []string{"plan_id", "plan_version", "payment_method", "request_id", "user_id"} {
+		if _, ok := fields[key]; !ok {
+			common.ApiErrorT(c, "Invalid custom subscription checkout")
+			return
+		}
+	}
+	var req struct {
+		PlanID        string `json:"plan_id"`
+		PlanVersion   string `json:"plan_version"`
+		PaymentMethod string `json:"payment_method"`
+		RequestID     string `json:"request_id"`
+		UserID        string `json:"user_id"`
+		Amount        string `json:"amount"`
+	}
+	if common.Unmarshal(body, &req) != nil {
+		common.ApiErrorT(c, "Invalid custom subscription checkout")
+		return
+	}
+	planID, idOK := customSubscriptionInt(req.PlanID, true)
+	version, versionOK := customSubscriptionInt(req.PlanVersion, true)
+	userID, userOK := customSubscriptionInt(req.UserID, true)
+	if !idOK || !versionOK || !userOK || !customSubscriptionRequestID.MatchString(req.RequestID) {
+		common.ApiErrorT(c, "Invalid custom subscription checkout")
+		return
+	}
+	var amountOverride *int64
+	if _, ok := fields["amount"]; ok {
+		if !customSubscriptionMoney.MatchString(req.Amount) {
+			common.ApiErrorT(c, "Invalid custom subscription checkout")
+			return
+		}
+		money, parseErr := decimal.NewFromString(req.Amount)
+		minor := money.Mul(decimal.NewFromInt(100))
+		if parseErr != nil || !minor.IsInteger() || minor.LessThanOrEqual(decimal.Zero) || minor.GreaterThan(decimal.NewFromInt(100_000_000)) {
+			common.ApiErrorT(c, "Invalid custom subscription checkout")
+			return
+		}
+		value := minor.IntPart()
+		amountOverride = &value
+	}
+	if (req.PaymentMethod != "alipay" && req.PaymentMethod != "wxpay") || !operation_setting.ContainsPayMethod(req.PaymentMethod) {
+		common.ApiErrorT(c, "Payment method does not exist")
+		return
+	}
+	var target model.User
+	if err := model.DB.Select("id").First(&target, userID).Error; err != nil {
+		common.ApiErrorT(c, "Target user does not exist")
+		return
+	}
+	client := GetEpayClient()
+	if client == nil {
+		common.ApiErrorT(c, "Payment information has not been configured by administrator")
+		return
+	}
+	callback := service.GetCallbackAddress()
+	notifyURL, notifyErr := url.Parse(callback + "/api/custom_subscription/epay/notify")
+	returnURL, returnErr := url.Parse(callback + "/api/custom_subscription/epay/return")
+	if notifyErr != nil || returnErr != nil || notifyURL.Host == "" || (notifyURL.Scheme != "http" && notifyURL.Scheme != "https") || notifyURL.User != nil {
+		common.ApiErrorT(c, "Callback URL configuration error")
+		return
+	}
+	order, err := model.CreateCustomSubscriptionCheckout(model.CustomSubscriptionCheckoutInput{UserID: userID, PlanID: planID, PlanVersion: version, PaymentMethod: req.PaymentMethod, RequestID: req.RequestID, AmountOverrideMinor: amountOverride, AllowDisabledPlan: true})
+	if err != nil {
+		customSubscriptionPaymentError(c, err)
+		return
+	}
+	adminID := int64(c.GetInt("id"))
+	logger.LogInfo(c.Request.Context(), common.LogText("admin custom subscription checkout admin_id=%d target_user_id=%d plan_id=%d amount_due_minor=%d trade_no=%s", adminID, userID, planID, order.AmountDueMinor, order.TradeNo))
+	// A successful request-key replay returns the existing status rather than a new payment intent.
+	if order.Status != common.TopUpStatusPending {
+		common.ApiSuccess(c, gin.H{"trade_no": order.TradeNo, "status": order.Status})
+		return
+	}
+	uri, params, err := client.Purchase(&epay.PurchaseArgs{Type: order.PaymentMethod, ServiceTradeNo: order.TradeNo, Name: "Custom subscription", Money: decimal.NewFromInt(order.AmountDueMinor).Div(decimal.NewFromInt(100)).StringFixed(2), Device: epay.PC, NotifyUrl: notifyURL, ReturnUrl: returnURL})
+	if err != nil {
+		common.ApiErrorT(c, "Failed to start payment")
+		return
+	}
+	common.ApiSuccess(c, gin.H{"trade_no": order.TradeNo, "url": uri, "params": params})
+}
+
+func jsonValidString(raw common.RawMessage) bool {
+	var s string
+	return common.Unmarshal(raw, &s) == nil
+}
+
 func customSubscriptionPaymentError(c *gin.Context, err error) {
 	for _, safe := range []error{model.ErrCustomSubscriptionCheckoutInvalid, model.ErrCustomSubscriptionCheckoutConflict, model.ErrCustomSubscriptionConflict, model.ErrCustomSubscriptionNotFound, model.ErrCustomSubscriptionOrderNotFound, model.ErrInvalidTopUpQuota, model.ErrTopUpQuotaLimitExceeded, model.ErrPointTypeNotFound} {
 		if errors.Is(err, safe) {

@@ -181,6 +181,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             requiredRole: ROLE.ADMIN,
           },
           {
+            title: t('Admin subscription grant'),
+            url: '/admin-subscription-grant',
+            icon: CreditCard,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
             title: t('Tutorial management'),
             url: '/tutorial-management',
             icon: FileText,

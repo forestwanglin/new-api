@@ -325,6 +325,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/custom_subscription/admin/rules/:id":                      accessTokenSessionRule,
 	"PUT /api/custom_subscription/admin/rules/:id":                      accessTokenSessionRule,
 	"DELETE /api/custom_subscription/admin/rules/:id":                   accessTokenSessionRule,
+	"POST /api/custom_subscription/admin/orders":                        accessTokenSessionRule,
 	"GET /api/custom_subscription/admin/plans":                          accessTokenSessionRule,
 	"POST /api/custom_subscription/admin/plans":                         accessTokenSessionRule,
 	"GET /api/custom_subscription/admin/plans/:id":                      accessTokenSessionRule,

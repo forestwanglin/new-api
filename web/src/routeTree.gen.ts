@@ -40,6 +40,7 @@ import { Route as TutorialIndexRouteImport } from './routes/tutorial/index'
 import { Route as WechatOfficialConfirmRouteImport } from './routes/wechat-official/confirm'
 import { Route as WechatOfficialResumeRouteImport } from './routes/wechat-official/resume'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
+import { Route as AuthenticatedAdminSubscriptionGrantIndexRouteImport } from './routes/_authenticated/admin-subscription-grant/index'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
 import { Route as AuthenticatedCustomSubscriptionsIndexRouteImport } from './routes/_authenticated/custom-subscriptions/index'
@@ -245,6 +246,12 @@ const authUserResetRoute = authUserResetRouteImport.update({
   path: '/user/reset',
   getParentRoute: () => authRouteRoute,
 } as any)
+const AuthenticatedAdminSubscriptionGrantIndexRoute =
+  AuthenticatedAdminSubscriptionGrantIndexRouteImport.update({
+    id: '/admin-subscription-grant/',
+    path: '/admin-subscription-grant/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedChannelsIndexRoute =
   AuthenticatedChannelsIndexRouteImport.update({
     id: '/channels/',
@@ -578,6 +585,7 @@ export interface FileRoutesByFullPath {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/admin-subscription-grant/': typeof AuthenticatedAdminSubscriptionGrantIndexRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/custom-subscriptions/': typeof AuthenticatedCustomSubscriptionsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -658,6 +666,7 @@ export interface FileRoutesByTo {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/admin-subscription-grant': typeof AuthenticatedAdminSubscriptionGrantIndexRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/custom-subscriptions': typeof AuthenticatedCustomSubscriptionsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -742,6 +751,7 @@ export interface FileRoutesById {
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/_authenticated/admin-subscription-grant/': typeof AuthenticatedAdminSubscriptionGrantIndexRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/custom-subscriptions/': typeof AuthenticatedCustomSubscriptionsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -825,6 +835,7 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/admin-subscription-grant/'
     | '/channels/'
     | '/custom-subscriptions/'
     | '/dashboard/'
@@ -905,6 +916,7 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/admin-subscription-grant'
     | '/channels'
     | '/custom-subscriptions'
     | '/dashboard'
@@ -988,6 +1000,7 @@ export interface FileRouteTypes {
     | '/_authenticated/models/$section'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
+    | '/_authenticated/admin-subscription-grant/'
     | '/_authenticated/channels/'
     | '/_authenticated/custom-subscriptions/'
     | '/_authenticated/dashboard/'
@@ -1277,6 +1290,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/user/reset'
       preLoaderRoute: typeof authUserResetRouteImport
       parentRoute: typeof authRouteRoute
+    }
+    '/_authenticated/admin-subscription-grant/': {
+      id: '/_authenticated/admin-subscription-grant/'
+      path: '/admin-subscription-grant'
+      fullPath: '/admin-subscription-grant/'
+      preLoaderRoute: typeof AuthenticatedAdminSubscriptionGrantIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/channels/': {
       id: '/_authenticated/channels/'
@@ -1729,6 +1749,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
   AuthenticatedUsageLogsAuditRoute: typeof AuthenticatedUsageLogsAuditRoute
+  AuthenticatedAdminSubscriptionGrantIndexRoute: typeof AuthenticatedAdminSubscriptionGrantIndexRoute
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedCustomSubscriptionsIndexRoute: typeof AuthenticatedCustomSubscriptionsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -1767,6 +1788,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
   AuthenticatedUsageLogsAuditRoute: AuthenticatedUsageLogsAuditRoute,
+  AuthenticatedAdminSubscriptionGrantIndexRoute:
+    AuthenticatedAdminSubscriptionGrantIndexRoute,
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,
   AuthenticatedCustomSubscriptionsIndexRoute:
     AuthenticatedCustomSubscriptionsIndexRoute,

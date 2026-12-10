@@ -475,6 +475,7 @@ func SetApiRouter(router *gin.Engine) {
 		customRules.PUT("/:id", controller.UpdateCustomSubscriptionRule)
 		customRules.DELETE("/:id", controller.DeleteCustomSubscriptionRule)
 
+		apiRouter.POST("/custom_subscription/admin/orders", middleware.RootAuth(), middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), middleware.DisableCache(), controller.CreateCustomSubscriptionAdminOrder)
 		customSubscriptions := apiRouter.Group("/custom_subscription/admin/plans", middleware.AdminAuth())
 		customSubscriptions.GET("", controller.ListCustomSubscriptionPlans)
 		customSubscriptions.POST("", controller.CreateCustomSubscriptionPlan)

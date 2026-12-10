@@ -16,6 +16,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// customSubscriptionMaxOverrideMinor caps administrator price overrides at
+// 1,000,000.00 CNY in minor units.
+const customSubscriptionMaxOverrideMinor int64 = 100_000_000
+
 var (
 	ErrCustomSubscriptionCheckoutInvalid  = errors.New("Invalid custom subscription checkout")
 	ErrCustomSubscriptionCheckoutConflict = errors.New("Custom subscription checkout request conflict")
@@ -26,6 +30,11 @@ var (
 type CustomSubscriptionCheckoutInput struct {
 	UserID, PlanID, PlanVersion int64
 	RequestID, PaymentMethod    string
+	// AmountOverrideMinor and AllowDisabledPlan are administrator-only checkout
+	// semantics. The user-facing endpoint never sets them; nil/false preserves
+	// the canonical plan-price, enabled-plan-only behavior.
+	AmountOverrideMinor *int64
+	AllowDisabledPlan   bool
 }
 type CustomSubscriptionPaymentInput struct {
 	TradeNo, ProviderTradeNo, PaymentMethod, ProviderPayload, CallerIP string
@@ -36,6 +45,9 @@ func CreateCustomSubscriptionCheckout(input CustomSubscriptionCheckoutInput) (*C
 	if input.UserID <= 0 || input.UserID > math.MaxInt || input.PlanID <= 0 || input.PlanVersion <= 0 || len(input.RequestID) < 8 || len(input.RequestID) > 64 || strings.TrimSpace(input.RequestID) != input.RequestID || (input.PaymentMethod != "alipay" && input.PaymentMethod != "wxpay") {
 		return nil, ErrCustomSubscriptionCheckoutInvalid
 	}
+	if input.AmountOverrideMinor != nil && (*input.AmountOverrideMinor <= 0 || *input.AmountOverrideMinor > customSubscriptionMaxOverrideMinor) {
+		return nil, ErrCustomSubscriptionCheckoutInvalid
+	}
 	var order CustomSubscriptionOrder
 	err := customSubscriptionTransaction(input.UserID, func() int64 { return time.Now().UnixMilli() }, func(s *customSubscriptionSchedule) error {
 		existing := s.tx.Where("user_id = ? AND checkout_request_id = ?", input.UserID, input.RequestID).Limit(1).Find(&order)
@@ -43,7 +55,10 @@ func CreateCustomSubscriptionCheckout(input CustomSubscriptionCheckoutInput) (*C
 			return existing.Error
 		}
 		if existing.RowsAffected > 0 {
-			if order.PlanId != input.PlanID || order.PlanVersion != input.PlanVersion || order.PaymentMethod != input.PaymentMethod {
+			// Replay compares the effective amount only when an override is
+			// presented; the plan is not re-read on replay, so a nil override
+			// keeps the historical plan/version/method-only comparison.
+			if order.PlanId != input.PlanID || order.PlanVersion != input.PlanVersion || order.PaymentMethod != input.PaymentMethod || (input.AmountOverrideMinor != nil && order.AmountDueMinor != *input.AmountOverrideMinor) {
 				return ErrCustomSubscriptionCheckoutConflict
 			}
 			return nil
@@ -55,7 +70,7 @@ func CreateCustomSubscriptionCheckout(input CustomSubscriptionCheckoutInput) (*C
 			}
 			return err
 		}
-		if !plan.Enabled {
+		if !plan.Enabled && !input.AllowDisabledPlan {
 			return ErrCustomSubscriptionNotFound
 		}
 		if plan.Version != input.PlanVersion {
@@ -109,13 +124,17 @@ func CreateCustomSubscriptionCheckout(input CustomSubscriptionCheckoutInput) (*C
 		if s.now > math.MaxInt64-30*60*1000 {
 			return ErrCustomSubscriptionTimeInvalid
 		}
+		amountDue := plan.PriceAmountMinor
+		if input.AmountOverrideMinor != nil {
+			amountDue = *input.AmountOverrideMinor
+		}
 		tradeNo := fmt.Sprintf("CS%d%s", input.UserID, common.GetRandomString(24))
 		topup := TopUp{BusinessType: "custom_subscription", UserId: int(input.UserID), Amount: 0, Money: money.InexactFloat64(), TradeNo: tradeNo, PaymentMethod: input.PaymentMethod, PaymentProvider: PaymentProviderEpay, CreateTime: s.now / 1000, Status: common.TopUpStatusPending}
 		if err := s.tx.Create(&topup).Error; err != nil {
 			return err
 		}
 		expires := s.now + 30*60*1000
-		order = CustomSubscriptionOrder{TopUpId: &topup.Id, CheckoutRequestId: &input.RequestID, QuotaToCredit: int64(quota), TradeNo: tradeNo, UserId: input.UserID, PlanId: plan.Id, PlanVersion: plan.Version, PlanSnapshot: string(snapshot), TierCode: plan.TierCode, TierRank: plan.TierRank, Priority: plan.Priority, BillingCycle: plan.BillingCycle, DurationMonths: plan.DurationMonths, Currency: plan.Currency, PaidPoints: plan.PaidPoints, PaidPointTypeId: plan.PaidPointTypeId, BonusPoints: plan.BonusPoints, BonusPointTypeId: plan.BonusPointTypeId, AutoRenewBonusBps: plan.AutoRenewBonusBps, AutoBonusPointTypeId: plan.AutoBonusPointTypeId, OrderType: "purchase", AmountDueMinor: plan.PriceAmountMinor, PaymentMethod: input.PaymentMethod, PaymentProvider: PaymentProviderEpay, Status: common.TopUpStatusPending, FulfillmentStatus: "pending", RefundStatus: "none", ExpiresAt: &expires, CreatedAt: s.now, UpdatedAt: s.now}
+		order = CustomSubscriptionOrder{TopUpId: &topup.Id, CheckoutRequestId: &input.RequestID, QuotaToCredit: int64(quota), TradeNo: tradeNo, UserId: input.UserID, PlanId: plan.Id, PlanVersion: plan.Version, PlanSnapshot: string(snapshot), TierCode: plan.TierCode, TierRank: plan.TierRank, Priority: plan.Priority, BillingCycle: plan.BillingCycle, DurationMonths: plan.DurationMonths, Currency: plan.Currency, PaidPoints: plan.PaidPoints, PaidPointTypeId: plan.PaidPointTypeId, BonusPoints: plan.BonusPoints, BonusPointTypeId: plan.BonusPointTypeId, AutoRenewBonusBps: plan.AutoRenewBonusBps, AutoBonusPointTypeId: plan.AutoBonusPointTypeId, OrderType: "purchase", AmountDueMinor: amountDue, PaymentMethod: input.PaymentMethod, PaymentProvider: PaymentProviderEpay, Status: common.TopUpStatusPending, FulfillmentStatus: "pending", RefundStatus: "none", ExpiresAt: &expires, CreatedAt: s.now, UpdatedAt: s.now}
 		return s.tx.Create(&order).Error
 	})
 	return &order, err
