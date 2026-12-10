@@ -174,7 +174,7 @@ export function AdminSubscriptionGrant() {
         {t('Admin subscription grant')}
       </SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='mx-auto flex w-full max-w-6xl flex-col gap-4'>
+        <div className='flex w-full flex-col gap-4'>
           <p className='text-muted-foreground text-sm'>
             {t(
               'Grant a subscription to any user with an optional custom order amount. Quota and points still follow the plan rules.'
