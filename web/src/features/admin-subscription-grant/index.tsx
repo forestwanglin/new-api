@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -28,7 +28,6 @@ import { formatPlanPrice } from '@/features/custom-subscriptions/lib/format'
 import { getSubscriptionPaymentMethods } from '@/features/subscriptions-custom/api'
 import { usePaymentCompliance } from '@/features/system-settings/hooks/use-payment-compliance'
 import { searchUsers } from '@/features/users/api'
-import type { User } from '@/features/users/types'
 import { submitPaymentForm } from '@/features/wallet/lib/payment'
 import { handleServerError } from '@/lib/handle-server-error'
 import { generateRequestId } from '@/lib/utils'
@@ -42,13 +41,21 @@ import { OrderSummaryCard } from './components/order-summary-card'
 import { PlanSelectCard } from './components/plan-select-card'
 import { UserSelectCard } from './components/user-select-card'
 import { minorToYuanString, validateAmountYuan } from './lib/amount'
+import {
+  loadRecentUsers,
+  pushRecentUser,
+  type RecentUser,
+} from './lib/recent-users'
 
 // The backend request-id pattern is ^[A-Za-z0-9_-]{8,64}$; keep it dash-free.
 function newRequestId(): string {
   return generateRequestId().replaceAll('-', '')
 }
 
-function userLabel(user: User): string {
+// The candidate list is height-capped, so keep pages small for "load more".
+const USER_PAGE_SIZE = 6
+
+function userLabel(user: RecentUser): string {
   return user.display_name
     ? `${user.username} (${user.display_name}) #${user.id}`
     : `${user.username} #${user.id}`
@@ -58,7 +65,8 @@ export function AdminSubscriptionGrant() {
   const { t } = useTranslation()
   const complianceConfirmed = usePaymentCompliance()
 
-  const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [selectedUser, setSelectedUser] = useState<RecentUser | null>(null)
+  const [recentUsers, setRecentUsers] = useState<RecentUser[]>(loadRecentUsers)
   const [userKeyword, setUserKeyword] = useState('')
   const [debouncedKeyword, setDebouncedKeyword] = useState('')
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
@@ -74,11 +82,28 @@ export function AdminSubscriptionGrant() {
     return () => clearTimeout(timer)
   }, [userKeyword])
 
-  const usersQuery = useQuery({
+  const usersQuery = useInfiniteQuery({
     queryKey: ['admin-subscription-grant', 'users', debouncedKeyword],
-    queryFn: () =>
-      searchUsers({ keyword: debouncedKeyword, p: 1, page_size: 10 }),
+    queryFn: ({ pageParam }) =>
+      searchUsers({
+        keyword: debouncedKeyword,
+        p: pageParam,
+        page_size: USER_PAGE_SIZE,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => {
+      const page = lastPage.data?.page ?? 1
+      const pageSize = lastPage.data?.page_size ?? 1
+      const shown =
+        (page - 1) * pageSize + (lastPage.data?.items?.length ?? 0)
+      return shown < (lastPage.data?.total ?? 0) ? page + 1 : undefined
+    },
   })
+  const userCandidates = usersQuery.data?.pages.flatMap(
+    (page) => page.data?.items ?? []
+  )
+  const pages = usersQuery.data?.pages ?? []
+  const userTotal = pages.at(-1)?.data?.total ?? 0
   // No `enabled` filter: the admin plan list includes disabled plans, which
   // this page is allowed to sell.
   const plansQuery = useQuery({
@@ -195,14 +220,23 @@ export function AdminSubscriptionGrant() {
               <UserSelectCard
                 selectedUser={selectedUser}
                 keyword={userKeyword}
+                searchActive={debouncedKeyword !== ''}
                 onKeywordChange={setUserKeyword}
                 onSelectUser={(user) => {
                   setSelectedUser(user)
                   setUserKeyword('')
+                  setRecentUsers(pushRecentUser(user))
                 }}
                 onChangeUser={() => setSelectedUser(null)}
                 searchError={usersQuery.isError}
-                candidates={usersQuery.data?.data?.items}
+                isLoading={usersQuery.isPending}
+                candidates={userCandidates}
+                total={userTotal}
+                canLoadMore={
+                  usersQuery.hasNextPage && !usersQuery.isFetchingNextPage
+                }
+                onLoadMore={() => void usersQuery.fetchNextPage()}
+                recentUsers={recentUsers}
               />
               <PlanSelectCard
                 plans={plans}

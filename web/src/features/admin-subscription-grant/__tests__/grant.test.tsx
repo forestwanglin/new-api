@@ -79,6 +79,21 @@ const user: User = {
   status: 1,
   role: 1,
 }
+// Extra pool so the paginated candidate list can be exercised.
+const extraUsers: User[] = Array.from({ length: 8 }, (_, index) => ({
+  id: 101 + index,
+  username: `bob${index + 1}`,
+  display_name: `Bob ${index + 1}`,
+  quota: 0,
+  used_quota: 0,
+  request_count: 0,
+  group: 'default',
+  status: 1,
+  role: 1,
+}))
+
+const SEARCH_PLACEHOLDER =
+  'Search users by username, display name, phone, or user ID'
 
 function renderPage() {
   const client = new QueryClient({
@@ -99,12 +114,31 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  window.localStorage.clear()
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url.startsWith('/api/user/search')) {
+      const query = new URL(url, 'http://localhost').searchParams
+      const keyword = query.get('keyword') ?? ''
+      const page = Number(query.get('p') ?? '1')
+      const pageSize = Number(query.get('page_size') ?? '10')
+      const pool = [user, ...extraUsers].filter((candidate) => {
+        if (keyword === '') return true
+        if (String(candidate.id) === keyword) return true
+        const needle = keyword.toLowerCase()
+        return (
+          candidate.username.toLowerCase().includes(needle) ||
+          candidate.display_name.toLowerCase().includes(needle)
+        )
+      })
       return {
         data: {
           success: true,
-          data: { items: [user], total: 1, page: 1, page_size: 10 },
+          data: {
+            items: pool.slice((page - 1) * pageSize, page * pageSize),
+            total: pool.length,
+            page,
+            page_size: pageSize,
+          },
         },
       }
     }
@@ -154,12 +188,9 @@ afterEach(() => {
 })
 
 async function selectUser(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(
-    screen.getByPlaceholderText('Search users by username or display name'),
-    'ali'
-  )
+  await user.type(screen.getByPlaceholderText(SEARCH_PLACEHOLDER), 'ali')
   await user.click(
-    await screen.findByRole('button', { name: 'alice (Alice) #42' })
+    await screen.findByRole('option', { name: 'alice (Alice) #42' })
   )
 }
 
@@ -276,15 +307,42 @@ describe('admin subscription grant page', () => {
     renderPage()
     await selectUser(user)
     expect(screen.getByText('User ID #42')).toBeVisible()
-    expect(
-      screen.queryByPlaceholderText('Search users by username or display name')
-    ).toBeNull()
+    expect(screen.queryByPlaceholderText(SEARCH_PLACEHOLDER)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Change user' }))
     expect(
-      await screen.findByPlaceholderText(
-        'Search users by username or display name'
-      )
+      await screen.findByPlaceholderText(SEARCH_PLACEHOLDER)
     ).toBeVisible()
+  })
+
+  it('selects a candidate with the keyboard', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByPlaceholderText(SEARCH_PLACEHOLDER), 'ali')
+    await screen.findByRole('option', { name: 'alice (Alice) #42' })
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(await screen.findByText('User ID #42')).toBeVisible()
+  })
+
+  it('appends the next candidate page through load more', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByPlaceholderText(SEARCH_PLACEHOLDER), 'bob')
+    await screen.findByRole('option', { name: 'bob1 (Bob 1) #101' })
+    expect(screen.getAllByRole('option')).toHaveLength(6)
+    expect(screen.getByText('Showing 6 of 8 users')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(8))
+    expect(screen.getByText('Showing 8 of 8 users')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+  })
+
+  it('offers recent grants as chips after changing user', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await selectUser(user)
+    await user.click(screen.getByRole('button', { name: 'Change user' }))
+    expect(await screen.findByText('Recent grants')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Alice' })).toBeVisible()
   })
 
   it('marks the selected plan card with a pressed state', async () => {
