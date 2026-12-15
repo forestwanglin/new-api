@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -487,13 +488,16 @@ func TestCustomSubscriptionPaymentDatabaseMatrix(t *testing.T) {
 				order := newCheckout(510, "invite-order-510")
 				bound := now - 1000
 				require.NoError(t, db.Create(&InvitationBinding{InviteeId: 510, InviterId: 511, BoundAt: &bound}).Error)
+				injectedFailure := errors.New("injected durable event failure")
 				require.NoError(t, db.Callback().Create().Before("gorm:create").Register("test:invitation_event_failure", func(tx *gorm.DB) {
 					if tx.Statement.Table == "invitation_reward_events" {
-						tx.AddError(fmt.Errorf("injected durable event failure"))
+						tx.AddError(injectedFailure)
 					}
 				}))
 				_, err := SettleCustomSubscriptionPayment(inputFor(order))
-				require.ErrorContains(t, err, "injected durable event failure")
+				// Upstream redacts database error text at the source; the injected
+				// cause stays reachable through the error chain.
+				require.ErrorIs(t, err, injectedFailure)
 				require.NoError(t, db.Callback().Create().Remove("test:invitation_event_failure"))
 				var user User
 				require.NoError(t, db.First(&user, 510).Error)

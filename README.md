@@ -283,7 +283,7 @@ Open [http://localhost:5173](http://localhost:5173); the development server prox
 | `oauth/`, `i18n/`, `logger/`, `constant/`, `dto/`, `types/` | OAuth/OIDC providers, backend i18n, logging, and shared types and constants |
 | [relaykit/](./relaykit/README.md) | Independently buildable Go module for protocol DTOs and conversions |
 | [tokenkit/](./tokenkit/README.md) | Independently buildable Go module for token counting and estimation |
-| [plugins/tasks/](./plugins/tasks/) | JavaScript task plugins; see [Task Plugin API v1](./docs/plugin-api/v1.md) for authoring and host boundaries |
+| [plugins/tasks/](./plugins/tasks/) | JavaScript task plugins; see [Task Plugin API v1](./pluginkit/v1.md) for authoring and host boundaries |
 | `web/` | Web console (React 19); `web/src/features/` holds the console feature modules; see [frontend conventions](./web/AGENTS.md) |
 | [electron/](./electron/README.md) | Desktop wrapper and packaging |
 | `docs/` | Guides, OpenAPI specs, the plugin API, and the fork customization registry |
