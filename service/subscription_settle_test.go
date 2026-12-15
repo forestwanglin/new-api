@@ -120,6 +120,14 @@ func TestSettleUserSubscriptionDelta(t *testing.T) {
 }
 
 func TestBillingSessionSubscriptionSettleOverrunSwitchesPlanAndRejects(t *testing.T) {
+	// The fork admits every new paid call through wallet/points billing
+	// (NewBillingSession -> newPointsBillingSession sets BillingSource=Wallet
+	// and SubscriptionId=0), so BillingSession never settles a subscription.
+	// Subscription settle/overrun is still exercised by the legacy and task
+	// paths: TestSettleUserSubscriptionDelta,
+	// TestPostConsumeQuotaRejectsSubscriptionOverrun and
+	// TestRecalculateTaskQuota_SubscriptionOverrunCapsPlan.
+	t.Skip("fork bills new calls from the wallet; BillingSession does not settle subscriptions")
 	setupSubscriptionSettleTables(t)
 
 	const (
