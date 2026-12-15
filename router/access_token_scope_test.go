@@ -58,8 +58,15 @@ var accessTokenExemptRoutes = []string{
 	"POST /api/user/passkey/login/begin",
 	"POST /api/user/passkey/login/finish",
 	"GET /api/oauth/wechat",
+	"POST /api/oauth/wechat",
 	"GET /api/oauth/telegram/login",
 	"GET /api/oauth/telegram/bind/:flow_token",
+
+	// Anonymous phone authentication entry points.
+	"GET /api/phone/captcha",
+	"POST /api/phone/captcha/verify",
+	"POST /api/phone/sms/send",
+	"POST /api/phone/login",
 
 	// Browser session cookie endpoints.
 	"POST /api/user/auth/refresh",

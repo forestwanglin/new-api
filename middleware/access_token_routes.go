@@ -278,6 +278,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/data/self":                        accessTokenScopeRule("usage:read"),
 	"GET /api/data/flow":                        accessTokenScopeRule("log:read"),
 	"GET /api/data/flow/self":                   accessTokenScopeRule("usage:read"),
+	"GET /api/data/monthly-summary":             accessTokenScopeRule("log:read"),
+	"GET /api/data/monthly-summary/self":        accessTokenScopeRule("usage:read"),
 
 	// Points configuration and ledger queries require authenticated dashboard sessions.
 	"GET /api/config_tutorial":                                          accessTokenAnyRule,
@@ -312,6 +314,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/invitation/admin/orders/:id/refunds/:refund_id/cancel":   accessTokenSessionRule,
 	"POST /api/invitation/admin/rewards/:id/reversal":                   accessTokenSessionRule,
 	"GET /api/custom_subscription/payment_methods":                      accessTokenAnyRule,
+	"GET /api/custom_subscription/plans":                                accessTokenAnyRule,
 	"POST /api/custom_subscription/orders":                              accessTokenSessionRule,
 	"GET /api/custom_subscription/orders":                               accessTokenSessionRule,
 	"GET /api/custom_subscription/orders/:trade_no":                     accessTokenSessionRule,

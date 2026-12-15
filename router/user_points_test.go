@@ -114,8 +114,8 @@ func TestUserPointBalancesAPI(t *testing.T) {
 			assert.NotContains(t, string(response.Data), claims[2].Subject)
 			assert.Equal(t, []map[string]string{
 				{"code": "GENERAL", "name": "General points", "available_points": "9007199254740993", "frozen_points": "2000"},
-				{"code": "GPT", "name": "GPT points", "available_points": "9223372036854775807", "frozen_points": "0"},
 				{"code": "DS", "name": "DeepSeek points", "available_points": "1", "frozen_points": "0"},
+				{"code": "GPT", "name": "GPT points", "available_points": "9223372036854775807", "frozen_points": "0"},
 			}, page.Items[0].PointBalances)
 		}
 	}

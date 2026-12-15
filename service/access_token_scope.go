@@ -239,6 +239,8 @@ var accessTokenVerificationScopes = map[string]string{
 	VerificationScopeAccessTokenUpdate:     "",
 	VerificationScopeAccessTokenRevoke:     "",
 	VerificationScopeLogin:                 "",
+	// Phone binding is session-only: phoneBindingRequirements rejects PATs.
+	VerificationScopePhoneBinding: "",
 }
 
 // AccessTokenVerificationScope returns the token scope a PAT needs for a
