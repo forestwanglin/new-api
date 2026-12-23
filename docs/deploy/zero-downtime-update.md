@@ -251,8 +251,9 @@ services:
 | `NODE_NAME` 按实例覆盖 | 审计日志能区分请求来自哪个实例 |
 | 各自独立的 `healthcheck` | 分别检查 3000 / 3001 |
 
-> **中国大陆构建机（可选）**：若服务器无法访问 `deb.debian.org`（Docker Hub 镜像源同理见 `buildkitd.toml`），
-> 可在两个 service 的 `build:` 段加 `args:` 让 apt 走国内镜像源；Dockerfile 的 `APT_MIRROR` 构建参数
+> **中国大陆构建机（可选）**：若服务器无法访问 `deb.debian.org` 或 `proxy.golang.org`
+> （Docker Hub 镜像源同理见 `buildkitd.toml`），可在两个 service 的 `build:` 段加 `args:`
+> 让 apt 与 Go 模块走国内镜像源；Dockerfile 的 `APT_MIRROR` / `GOPROXY_URL` 构建参数
 > 为空时保持官方源（上游/CI 行为不变）：
 >
 > ```yaml
@@ -261,6 +262,7 @@ services:
 >   dockerfile: Dockerfile
 >   args:
 >     APT_MIRROR: mirrors.aliyun.com
+>     GOPROXY_URL: "https://goproxy.cn,direct"
 > ```
 
 验证配置：

@@ -22,7 +22,10 @@ ADD go.mod go.sum ./
 # go.mod files must be present for go mod download to resolve the main module graph.
 ADD relaykit/go.mod ./relaykit/go.mod
 ADD tokenkit/go.mod ./tokenkit/go.mod
-RUN go mod download
+# GOPROXY_URL: 非空时覆盖 Go 模块代理（中国大陆构建机用，如 https://goproxy.cn,direct），
+# 经 compose build args 传入；为空时用 Go 默认源 proxy.golang.org（保持上游/CI 行为不变）。
+ARG GOPROXY_URL=""
+RUN if [ -n "$GOPROXY_URL" ]; then export GOPROXY="$GOPROXY_URL"; fi; go mod download
 
 COPY . .
 COPY --from=builder /build/web/dist ./web/dist
