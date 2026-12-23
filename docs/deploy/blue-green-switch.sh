@@ -10,7 +10,9 @@
 #
 # 前置条件:
 #   1. /opt/new-api-deploy/compose.yaml 为双实例配置（new-api-a:3000 / new-api-b:3001）
-#   2. Nginx 配置中有且仅有一处 proxy_pass 指向 127.0.0.1:3000 或 127.0.0.1:3001
+#   2. Nginx 配置中有且仅有一处后端指向 127.0.0.1:3000/3001，支持两种写法：
+#      direct:   proxy_pass http://127.0.0.1:3000;
+#      upstream: upstream 块内 server 127.0.0.1:3000;（proxy_pass 引用 upstream 名，不带端口）
 #   3. compose 中 stop_grace_period(130s) > 应用 SHUTDOWN_TIMEOUT_SECONDS(默认120s)
 #   4. 3000/3001 均未对公网开放
 #   5. 受限构建 builder 已初始化（setup-build-builder.sh，见 N7）
@@ -22,7 +24,9 @@
 #
 # 注意点:
 #   N1 运行前确认本次更新的数据库迁移向后兼容（旧实例在切流前仍在服务）
-#   N2 Nginx 配置自动探测：找不到、找到多处、或文件中有多处 proxy_pass 时脚本中止，需人工处理
+#   N2 Nginx 配置自动探测：支持 direct proxy_pass 与 upstream 块 server 两种写法
+#      （端口在配置文件中恰好出现一处）；找不到、找到多处、或文件中有多处引用时
+#      脚本中止，需人工处理
 #   N3 切流后、停旧实例前是快速回滚窗口，发现异常立即执行: ./blue-green-switch.sh rollback
 #   N4 停旧实例后快速回滚失效，需按 zero-downtime-update.md 的备份标签流程回滚
 #   N5 新实例启动失败时脚本不会切流，线上零影响
@@ -109,7 +113,15 @@ MIN_BUILD_HEADROOM_MB="${MIN_BUILD_HEADROOM_MB:-2048}"
 BUILD_CACHE_KEEP="${BUILD_CACHE_KEEP:-168h}"     # 保留最近用过的时间窗（Go duration，不支持 'd'）
 PRUNE_BUILD_CACHE="${PRUNE_BUILD_CACHE:-true}"   # false = 跳过 update 构建后的自动清理
 
-NGINX_SEARCH_PATHS="/etc/nginx/sites-enabled /etc/nginx/sites-available /etc/nginx/conf.d"
+NGINX_SEARCH_PATHS="${NGINX_SEARCH_PATHS:-/etc/nginx/sites-enabled /etc/nginx/sites-available /etc/nginx/conf.d}"
+
+# N2: Nginx 后端指向的两种写法（端口在两者之一中恰好出现一处）：
+#   direct:   proxy_pass http://127.0.0.1:3000;
+#   upstream: upstream xxx { server 127.0.0.1:3000; } + proxy_pass http://xxx;
+# upstream 写法带边界守卫 ([;[:space:]]|$)，避免 30001 之类端口误匹配；
+# direct 写法保持原有不带守卫的正则（proxy_pass 后可能跟 / 或 URI）。
+NGINX_DIRECT_RE="proxy_pass[[:space:]]+http://127\.0\.0\.1:(${PORT_A}|${PORT_B})"
+NGINX_UPSTREAM_RE="server[[:space:]]+127\.0\.0\.1:(${PORT_A}|${PORT_B})([;[:space:]]|$)"
 
 # ==================== 工具函数 ====================
 log()  { echo -e "\033[32m[INFO]\033[0m  $*"; }
@@ -348,21 +360,32 @@ prune_nginx_baks() {
 find_nginx_file() {
   local files f n
   # --exclude 排除本脚本生成的 .bak-* 备份，避免备份文件被计入探测结果
-  files="$(grep -rlE "proxy_pass[[:space:]]+http://127\.0\.0\.1:(${PORT_A}|${PORT_B})" --exclude='*.bak-*' $NGINX_SEARCH_PATHS 2>/dev/null \
+  files="$(grep -rlE "${NGINX_DIRECT_RE}|${NGINX_UPSTREAM_RE}" --exclude='*.bak-*' $NGINX_SEARCH_PATHS 2>/dev/null \
     | xargs -r -n1 readlink -f | sort -u)"
   if [ -z "$files" ]; then
-    die "N2: 在 $NGINX_SEARCH_PATHS 中未找到含 proxy_pass(3000/3001) 的 Nginx 配置文件。请确认 Nginx 已配置反向代理，或修改 NGINX_SEARCH_PATHS。"
+    die "N2: 在 $NGINX_SEARCH_PATHS 中未找到含后端指向(proxy_pass 或 upstream server 指向 3000/3001) 的 Nginx 配置文件。请确认 Nginx 已配置反向代理，或修改 NGINX_SEARCH_PATHS。"
   fi
   n="$(echo "$files" | wc -l | tr -d ' ')"
   if [ "$n" -ne 1 ]; then
-    die "N2: 找到 $n 个含 proxy_pass(3000/3001) 的 Nginx 配置文件（期望恰好 1 个）:\n$files\n请人工确认后重试，或修改 NGINX_SEARCH_PATHS。"
+    die "N2: 找到 $n 个含后端指向(3000/3001) 的 Nginx 配置文件（期望恰好 1 个）:\n$files\n请人工确认后重试，或修改 NGINX_SEARCH_PATHS。"
   fi
   f="$files"
-  n="$(grep -cE "proxy_pass[[:space:]]+http://127\.0\.0\.1:(${PORT_A}|${PORT_B})" "$f")"
+  n="$(grep -cE "${NGINX_DIRECT_RE}|${NGINX_UPSTREAM_RE}" "$f")"
   if [ "$n" -ne 1 ]; then
-    die "N2: $f 中有 $n 处 proxy_pass 指向 3000/3001（期望恰好 1 处）。请人工处理。"
+    die "N2: $f 中有 $n 处后端指向 3000/3001（期望恰好 1 处）。请人工处理。"
   fi
   echo "$f"
+}
+
+# 解析配置文件当前指向的端口：direct 写法优先，其次 upstream 写法。
+# 前提是 find_nginx_file 已保证文件中恰好一处引用，故 head -1 足够。
+nginx_target_port() { # $1 = 配置文件路径；两种写法都未命中时返回非 0
+  local f="$1" p
+  p="$(grep -oE "$NGINX_DIRECT_RE" "$f" 2>/dev/null | head -1 | grep -oE "(${PORT_A}|${PORT_B})" || true)"
+  if [ -n "$p" ]; then echo "$p"; return 0; fi
+  p="$(grep -oE "$NGINX_UPSTREAM_RE" "$f" 2>/dev/null | head -1 | grep -oE "(${PORT_A}|${PORT_B})" || true)"
+  if [ -n "$p" ]; then echo "$p"; return 0; fi
+  return 1
 }
 
 active_port() { # 当前 Nginx 指向的端口；探测失败时返回非 0（不输出）
@@ -371,11 +394,7 @@ active_port() { # 当前 Nginx 指向的端口；探测失败时返回非 0（�
   # 否则 find_nginx_file 的 die 只终止子 shell，父脚本会拿着空值继续执行
   f="$(find_nginx_file)" || return 1
   [ -n "$f" ] || return 1
-  if grep -qE "proxy_pass[[:space:]]+http://127\.0\.0\.1:${PORT_A}([;[:space:]]|$)" "$f"; then
-    echo "$PORT_A"
-  else
-    echo "$PORT_B"
-  fi
+  nginx_target_port "$f"
 }
 
 running_instance() { # 输出当前运行中的实例（服务名或遗留容器名），无则输出空
@@ -488,7 +507,13 @@ step_switch_nginx() {
   bak="${nginx_file}.bak-$(date +%Y%m%d-%H%M%S)"
   cp "$nginx_file" "$bak"
   # 注意：sed 分隔符必须用 #，不能用 |（pattern 中的 | 是正则 alternation，会提前截断表达式）
-  sed -i -E "s#(proxy_pass[[:space:]]+http://127\.0\.0\.1:)(${PORT_A}|${PORT_B})#\1${target_port}#" "$nginx_file"
+  # 两种写法各由一条表达式处理；N2 已保证文件中恰好一处引用，实际只会命中一条：
+  #   direct:   proxy_pass http://127.0.0.1:PORT → 替换端口
+  #   upstream: upstream 块内 server 127.0.0.1:PORT → 替换端口（结尾 ;/空白经 \3 保留）
+  sed -i -E \
+    -e "s#(proxy_pass[[:space:]]+http://127\.0\.0\.1:)(${PORT_A}|${PORT_B})#\1${target_port}#" \
+    -e "s#(server[[:space:]]+127\.0\.0\.1:)(${PORT_A}|${PORT_B})([;[:space:]]|$)#\1${target_port}\3#" \
+    "$nginx_file"
 
   if ! nginx -t >/dev/null 2>&1; then
     cp "$bak" "$nginx_file"

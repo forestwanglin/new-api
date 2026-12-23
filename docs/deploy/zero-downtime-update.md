@@ -31,7 +31,7 @@ Nginx ──► 3001（新实例，新镜像）
 
 ## 前提
 
-- Nginx 反向代理已配置（域名 → `127.0.0.1:3000`），见 deploy-zyy-branch.md 的注意事项。
+- Nginx 反向代理已配置（域名 → `127.0.0.1:3000`），见 deploy-zyy-branch.md 的注意事项。脚本支持两种写法：直连 `proxy_pass http://127.0.0.1:3000;`，或 `upstream` 块（块内 `server 127.0.0.1:3000;` + `proxy_pass http://<upstream名>;`）；端口在配置文件中恰好出现一处即可。
 - 3001 端口与 3000 一样只在宿主机监听，不要对公网开放（UFW 默认拒绝入站即可满足）。
 
 ## 脚本化执行（推荐）
@@ -45,7 +45,7 @@ sudo /opt/new-api-deploy/blue-green-switch.sh check       # 只做预检（含�
 sudo /opt/new-api-deploy/blue-green-switch.sh prune        # 只清构建缓存（默认保留 7 天内用过的）
 ```
 
-脚本会自动探测当前活跃实例（解析 Nginx `proxy_pass` 指向的端口）、做状态一致性检查，并在以下情况安全中止（线上零影响）：新实例启动失败、Nginx 配置探测到 0 处或多处、运行实例与 Nginx 指向不匹配、rollback 方向错误。
+脚本会自动探测当前活跃实例（解析 Nginx 配置中后端指向的端口，支持直连 `proxy_pass` 与 `upstream` 块 `server` 两种写法）、做状态一致性检查，并在以下情况安全中止（线上零影响）：新实例启动失败、Nginx 配置探测到 0 处或多处、运行实例与 Nginx 指向不匹配、rollback 方向错误。
 
 **等待点**（脚本会暂停等待，属正常现象，请勿中断）：
 
@@ -60,7 +60,7 @@ sudo /opt/new-api-deploy/blue-green-switch.sh prune        # 只清构建缓存�
 | 编号 | 内容 |
 | --- | --- |
 | N1 | 运行前确认本次更新的数据库迁移向后兼容（旧实例在切流前仍在服务） |
-| N2 | Nginx 配置自动探测失败（0 处/多处 proxy_pass）时脚本中止，需人工处理 |
+| N2 | Nginx 配置自动探测失败（0 处/多处后端指向）时脚本中止，需人工处理；支持直连 `proxy_pass` 与 `upstream` 块 `server` 两种写法 |
 | N3 | 切流后、停旧实例前是快速回滚窗口，发现异常立即执行 `rollback` |
 | N4 | 停旧实例后快速回滚失效，需按备份标签流程回滚 |
 | N5 | 新实例启动失败时脚本不会切流，线上零影响 |
@@ -339,7 +339,7 @@ curl -i http://127.0.0.1:3001/api/status
 
 ### ④ 切换 Nginx 上游
 
-修改 Nginx 站点配置（Ubuntu 默认在 `/etc/nginx/sites-available/`，按实际布局调整），把 `proxy_pass` 从 3000 改为 3001：
+修改 Nginx 站点配置（Ubuntu 默认在 `/etc/nginx/sites-available/`，按实际布局调整），把后端指向从 3000 改为 3001。直连写法：
 
 ```nginx
 location / {
@@ -347,6 +347,17 @@ location / {
     # 其余 proxy_header / SSE 相关配置保持不变
 }
 ```
+
+upstream 写法则改 upstream 块内的端口（`proxy_pass` 引用 upstream 名，不含端口，不需要动）：
+
+```nginx
+upstream new_api_backend {
+    server 127.0.0.1:3001;   # 只改这里
+    keepalive 32;
+}
+```
+
+> 走脚本（`blue-green-switch.sh`）时两种写法都会自动识别并切换，无需手工改配置。
 
 校验并平滑 reload：
 
@@ -360,7 +371,7 @@ nginx -t && nginx -s reload
 > find /etc/nginx/{sites-available,sites-enabled,conf.d} -maxdepth 1 -name '*.bak-*' -mtime +14 -print -delete
 > ```
 >
-> 注意这些快照**只用于 `nginx -t` 失败回退和事后比对**，`rollback` 不读它们（回滚同样是就地改 `proxy_pass` 端口）。所以不要手工把某个旧 `.bak` 覆盖回配置目录来充当回滚。
+> 注意这些快照**只用于 `nginx -t` 失败回退和事后比对**，`rollback` 不读它们（回滚同样是就地改后端指向的端口：直连写法改 `proxy_pass`，upstream 写法则改 upstream 块内的 `server` 端口）。所以不要手工把某个旧 `.bak` 覆盖回配置目录来充当回滚。
 
 reload 后：新请求走 B（新版本）；已经建立的 SSE 流继续由 A 处理，不会被切断。
 
