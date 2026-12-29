@@ -70,9 +70,10 @@ export interface FlowQuotaDataItem {
   token_used?: number
   count?: number
   quota?: number
+  points?: number
 }
 
-export type FlowMetric = 'quota' | 'tokens' | 'requests'
+export type FlowMetric = 'points' | 'tokens' | 'requests'
 
 export type FlowOverflowMode = 'aggregate' | 'hide'
 
@@ -122,7 +123,7 @@ export interface DashboardFlowNode {
   kind: FlowNodeKind
   value: number
   requests: number
-  quota: number
+  points: number
   tokens: number
   color: string
   colorKey: string
@@ -135,7 +136,7 @@ export interface DashboardFlowLink {
   target: string
   value: number
   requests: number
-  quota: number
+  points: number
   tokens: number
   sourceLabel: string
   targetLabel: string
@@ -177,7 +178,7 @@ export interface FlowFilterOptions {
 }
 
 export interface FlowSummary {
-  quota: number
+  points: number
   tokens: number
   requests: number
 }

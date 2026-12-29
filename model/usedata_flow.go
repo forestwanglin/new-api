@@ -20,6 +20,7 @@ type FlowQuotaData struct {
 	TokenUsed   int    `json:"token_used" gorm:"column:token_used"`
 	Count       int    `json:"count" gorm:"column:count"`
 	Quota       int    `json:"quota" gorm:"column:quota"`
+	Points      int64  `json:"points" gorm:"column:points"`
 }
 
 func GetFlowQuotaData(startTime int64, endTime int64, username string, userID int, role int) ([]*FlowQuotaData, error) {
@@ -31,6 +32,136 @@ func GetFlowQuotaData(startTime int64, endTime int64, username string, userID in
 	default:
 		return getSelfFlowQuotaData(startTime, endTime, userID)
 	}
+}
+
+func GetFlowPointsData(startTime int64, endTime int64, username string, userID int, role int) ([]*FlowQuotaData, error) {
+	switch {
+	case role >= common.RoleRootUser:
+		return getRootFlowPointsData(startTime, endTime, username)
+	case role >= common.RoleAdminUser:
+		return getAdminFlowPointsData(startTime, endTime, username)
+	default:
+		return getSelfFlowPointsData(startTime, endTime, userID)
+	}
+}
+
+func flowPointsBaseQuery(startTime int64, endTime int64) *gorm.DB {
+	return DB.Model(&PointCallBilling{}).
+		Where("state = ?", "charged").
+		Where(commonGroupCol+" <> ''").
+		Where("created_at >= ? AND created_at <= ?", startTime*1000, endTime*1000)
+}
+
+func getSelfFlowPointsData(startTime int64, endTime int64, userID int) ([]*FlowQuotaData, error) {
+	rows := make([]*FlowQuotaData, 0)
+	err := flowPointsBaseQuery(startTime, endTime).
+		Select("token_id, "+commonGroupCol+" as use_group, model as model_name, COUNT(*) as count, SUM(points) as points").
+		Where("user_id = ?", userID).
+		Group("token_id, " + commonGroupCol + ", model").
+		Order("points DESC").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, fillFlowTokenNames(rows)
+}
+
+func flowPointsUserIDsByUsername(username string) ([]int, error) {
+	var ids []int
+	err := DB.Model(&User{}).Select("id").Where("username = ?", username).Find(&ids).Error
+	return ids, err
+}
+
+func getAdminFlowPointsData(startTime int64, endTime int64, username string) ([]*FlowQuotaData, error) {
+	rows := make([]*FlowQuotaData, 0)
+	query := flowPointsBaseQuery(startTime, endTime).
+		Select("user_id, " + commonGroupCol + " as use_group, model as model_name, channel_id, COUNT(*) as count, SUM(points) as points")
+	if username != "" {
+		ids, err := flowPointsUserIDsByUsername(username)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			return rows, nil
+		}
+		query = query.Where("user_id IN ?", ids)
+	}
+	err := query.
+		Group("user_id, " + commonGroupCol + ", model, channel_id").
+		Order("points DESC").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if err := fillFlowUsernames(rows); err != nil {
+		return rows, err
+	}
+	return rows, fillFlowChannelNames(rows)
+}
+
+func getRootFlowPointsData(startTime int64, endTime int64, username string) ([]*FlowQuotaData, error) {
+	rows := make([]*FlowQuotaData, 0)
+	query := flowPointsBaseQuery(startTime, endTime).
+		Select("user_id, token_id, " + commonGroupCol + " as use_group, model as model_name, channel_id, COUNT(*) as count, SUM(points) as points")
+	if username != "" {
+		ids, err := flowPointsUserIDsByUsername(username)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			return rows, nil
+		}
+		query = query.Where("user_id IN ?", ids)
+	}
+	err := query.
+		Group("user_id, token_id, " + commonGroupCol + ", model, channel_id").
+		Order("points DESC").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if err := fillFlowTokenNames(rows); err != nil {
+		return rows, err
+	}
+	if err := fillFlowUsernames(rows); err != nil {
+		return rows, err
+	}
+	return rows, fillFlowChannelNames(rows)
+}
+
+func fillFlowUsernames(rows []*FlowQuotaData) error {
+	userIDSet := make(map[int]struct{})
+	userIDs := make([]int, 0)
+	for _, row := range rows {
+		if row.UserID == 0 {
+			continue
+		}
+		if _, ok := userIDSet[row.UserID]; ok {
+			continue
+		}
+		userIDSet[row.UserID] = struct{}{}
+		userIDs = append(userIDs, row.UserID)
+	}
+	if len(userIDs) == 0 {
+		return nil
+	}
+	var users []struct {
+		Id       int    `gorm:"column:id"`
+		Username string `gorm:"column:username"`
+	}
+	if err := DB.Model(&User{}).Select("id, username").Where("id IN ?", userIDs).Find(&users).Error; err != nil {
+		return err
+	}
+	usernameByID := make(map[int]string, len(users))
+	for _, user := range users {
+		usernameByID[user.Id] = user.Username
+	}
+	for _, row := range rows {
+		if name := usernameByID[row.UserID]; name != "" {
+			row.Username = name
+		}
+	}
+	return nil
 }
 
 func flowQuotaBaseQuery(startTime int64, endTime int64) *gorm.DB {

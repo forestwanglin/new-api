@@ -100,6 +100,24 @@ export async function getUserQuotaDataByUsers(params: {
   return res.data
 }
 
+export async function getFlowPointsDates(
+  params: {
+    start_timestamp: number
+    end_timestamp: number
+    default_time?: string
+    username?: string
+  },
+  isAdmin = false
+) {
+  const endpoint = isAdmin ? '/api/data/flow/points' : '/api/data/flow/points/self'
+  const res = await api.get<{
+    success: boolean
+    data?: FlowQuotaDataItem[]
+    message?: string
+  }>(endpoint, { params })
+  return res.data
+}
+
 export async function getFlowQuotaDates(
   params: {
     start_timestamp: number

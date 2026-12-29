@@ -60,7 +60,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { getFlowQuotaDates } from '@/features/dashboard/api'
+import {
+  getFlowPointsDates,
+  getFlowQuotaDates,
+} from '@/features/dashboard/api'
 import {
   buildDashboardFlowData,
   buildFlowSankeySpec,
@@ -84,7 +87,6 @@ import type {
   FlowOverflowMode,
   FlowRole,
 } from '@/features/dashboard/types'
-import { formatQuota } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useThemeColor } from '@/lib/theme-color'
@@ -103,13 +105,13 @@ interface FlowChartsProps {
 }
 
 const FLOW_METRIC_OPTIONS = [
-  { value: 'quota', labelKey: 'By quota', icon: WalletCards },
+  { value: 'points', labelKey: 'By points', icon: WalletCards },
   { value: 'tokens', labelKey: 'By tokens', icon: Hash },
   { value: 'requests', labelKey: 'By requests', icon: Activity },
 ] as const
 
 const FLOW_METRIC_LABEL_KEYS: Record<FlowMetric, string> = {
-  quota: 'Quota',
+  points: 'Points',
   tokens: 'Tokens',
   requests: 'Requests',
 }
@@ -268,7 +270,7 @@ export function FlowCharts(props: FlowChartsProps) {
   } else if (isAdmin) {
     flowRole = 'admin'
   }
-  const [metric, setMetric] = useState<FlowMetric>('quota')
+  const [metric, setMetric] = useState<FlowMetric>('points')
   const [topNodeLimit, setTopNodeLimit] = useState(DEFAULT_FLOW_TOP_NODE_LIMIT)
   const [overflowMode, setOverflowMode] =
     useState<FlowOverflowMode>('aggregate')
@@ -287,8 +289,17 @@ export function FlowCharts(props: FlowChartsProps) {
     () => stages.filter((stage) => !hiddenStages.includes(stage)),
     [stages, hiddenStages]
   )
+  // point_call_billing has no node_name, so the node stage is hidden for the
+  // points metric; it returns automatically for tokens/requests.
+  const effectiveStages = useMemo(
+    () =>
+      metric === 'points'
+        ? visibleStages.filter((stage) => stage !== 'node')
+        : visibleStages,
+    [metric, visibleStages]
+  )
   useEffect(() => {
-    const visible = new Set(visibleStages)
+    const visible = new Set(effectiveStages)
     setSelectedNodes((prev) => {
       const next = prev.filter((filter) => visible.has(filter.kind))
       return next.length === prev.length ? prev : next
@@ -299,7 +310,7 @@ export function FlowCharts(props: FlowChartsProps) {
     // The graph reshapes when columns are toggled, so any highlighted edge may
     // no longer exist. Drop the link selection rather than leave it dangling.
     setActiveFlowLink(undefined)
-  }, [visibleStages])
+  }, [effectiveStages])
   const toggleStage = (stage: FlowNodeKind) => {
     setHiddenStages((prev) => {
       const hidden = new Set(prev)
@@ -332,19 +343,29 @@ export function FlowCharts(props: FlowChartsProps) {
     [props.filters, timeRange]
   )
 
-  const {
-    data: flowRows,
-    error: flowError,
-    isError,
-    isLoading,
-  } = useQuery({
+  const quotaQuery = useQuery({
     queryKey: ['dashboard', 'flow', flowQueryParams, flowRole],
     queryFn: async () =>
       requireServerSuccess(await getFlowQuotaDates(flowQueryParams, isAdmin)),
     select: (res) =>
       requireSuccessfulFlowRows(res, t('Please try again later.')),
+    enabled: metric !== 'points',
     staleTime: 60_000,
   })
+  const pointsQuery = useQuery({
+    queryKey: ['dashboard', 'flow-points', flowQueryParams, flowRole],
+    queryFn: async () =>
+      requireServerSuccess(await getFlowPointsDates(flowQueryParams, isAdmin)),
+    select: (res) =>
+      requireSuccessfulFlowRows(res, t('Please try again later.')),
+    enabled: metric === 'points',
+    staleTime: 60_000,
+  })
+  const activeQuery = metric === 'points' ? pointsQuery : quotaQuery
+  const flowRows = activeQuery.data
+  const flowError = activeQuery.error
+  const isError = activeQuery.isError
+  const isLoading = activeQuery.isLoading
 
   const maskSensitive = props.sensitiveVisible === false
   const flowData = useMemo(
@@ -355,7 +376,7 @@ export function FlowCharts(props: FlowChartsProps) {
         selectedNodes,
         activeNode: activeFlowNode,
         activeLink: activeFlowLink,
-        visibleStages,
+        visibleStages: effectiveStages,
         topNodeLimit,
         overflowMode,
         maskSensitive,
@@ -373,7 +394,7 @@ export function FlowCharts(props: FlowChartsProps) {
       selectedNodes,
       selectedUsers,
       topNodeLimit,
-      visibleStages,
+      effectiveStages,
       maskSensitive,
       t,
     ]
@@ -387,8 +408,8 @@ export function FlowCharts(props: FlowChartsProps) {
     [flowData.filterOptions.users]
   )
   const nodeFilterStages = useMemo(
-    () => visibleStages.filter((stage) => stage !== 'user'),
-    [visibleStages]
+    () => effectiveStages.filter((stage) => stage !== 'user'),
+    [effectiveStages]
   )
   const nodeFilterOptions = useMemo(
     () =>
@@ -396,10 +417,14 @@ export function FlowCharts(props: FlowChartsProps) {
     [flowData.filterOptions.nodes]
   )
   const metricLabel = t(FLOW_METRIC_LABEL_KEYS[metric])
+  const formatPointsValue = useCallback(
+    (value: number) => `${formatFlowMetricNumber(value)} ${t('points')}`,
+    [t]
+  )
   const formatNodeMetricValue = useCallback(
     (value: number) =>
-      metric === 'quota' ? formatQuota(value) : formatFlowMetricNumber(value),
-    [metric]
+      metric === 'points' ? formatPointsValue(value) : formatFlowMetricNumber(value),
+    [metric, formatPointsValue]
   )
   // Explicit filters (the chips/dropdown control) narrow the rows that feed the
   // chart. They are intentionally independent from the click-to-highlight state
@@ -461,16 +486,16 @@ export function FlowCharts(props: FlowChartsProps) {
       buildFlowSankeySpec(
         flowData.flow,
         chartTitle,
-        formatQuota,
+        formatPointsValue,
         {
-          quota: t('Quota'),
+          points: t('Points'),
           tokens: t('Tokens'),
           requests: t('Requests'),
           share: t('Share'),
         },
         textColor
       ),
-    [chartTitle, flowData.flow, t, textColor]
+    [chartTitle, flowData.flow, t, textColor, formatPointsValue]
   )
   const chartTheme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const chartKey = [
@@ -484,7 +509,7 @@ export function FlowCharts(props: FlowChartsProps) {
       : '',
     selectedNodes.map(flowNodeFilterKey).join(','),
     selectedUsers.join(','),
-    visibleStages.join(','),
+    effectiveStages.join(','),
     maskSensitive ? 'masked' : 'plain',
     flowRows?.length ?? 0,
     resolvedTheme,
@@ -700,7 +725,10 @@ export function FlowCharts(props: FlowChartsProps) {
                   {t('Click a stage to show or hide that column')}
                 </TooltipContent>
               </Tooltip>
-              {stages.map((stage, index) => {
+              {(metric === 'points'
+                ? stages.filter((stage) => stage !== 'node')
+                : stages
+              ).map((stage, index) => {
                 const meta = FLOW_STAGE_META[stage]
                 const visible = !hiddenStages.includes(stage)
                 return (
