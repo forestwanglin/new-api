@@ -21,6 +21,7 @@ import { api } from '@/lib/api'
 import type {
   FlowQuotaDataItem,
   MonthlySummary,
+  PointsDistributionItem,
   QuotaDataItem,
   UptimeGroupResult,
 } from './types'
@@ -62,6 +63,22 @@ export async function getMonthlySummary(
     ? '/api/data/monthly-summary'
     : '/api/data/monthly-summary/self'
   const res = await api.get<{ success: boolean; data: MonthlySummary }>(
+    endpoint,
+    { params }
+  )
+  return res.data
+}
+
+// 积分消耗分布（按小时 + 模型聚合）。isRoot 决定端点：root 看全量，其余看自己。
+// start_timestamp / end_timestamp 为 Unix 秒。
+export async function getPointsDistribution(
+  params: { start_timestamp: number; end_timestamp: number },
+  isRoot = false
+) {
+  const endpoint = isRoot
+    ? '/api/data/points-distribution'
+    : '/api/data/points-distribution/self'
+  const res = await api.get<{ success: boolean; data: PointsDistributionItem[] }>(
     endpoint,
     { params }
   )

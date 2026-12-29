@@ -20,9 +20,11 @@ import { dataScheme as vchartDefaultDataScheme } from '@visactor/vchart/esm/them
 
 import { MAX_CHART_TREND_POINTS } from '@/features/dashboard/constants'
 import type {
-  QuotaDataItem,
+  PointsDistributionItem,
   ProcessedChartData,
+  ProcessedPointsDistributionData,
   ProcessedUserChartData,
+  QuotaDataItem,
 } from '@/features/dashboard/types'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
@@ -62,6 +64,27 @@ function renderQuotaCompat(rawQuota: number, digits = 4): string {
     return symbol + Math.pow(10, -digits).toFixed(digits)
   }
   return symbol + fixed
+}
+
+// Pad time points if too few (default 7 points), anchored at lastTimestamp.
+function padChartTimes(
+  times: string[],
+  lastTimestamp: number,
+  timeGranularity: TimeGranularity
+): string[] {
+  if (times.length >= MAX_CHART_TREND_POINTS) return times
+  let intervalSec = 3600
+  if (timeGranularity === 'week') {
+    intervalSec = 604800
+  } else if (timeGranularity === 'day') {
+    intervalSec = 86400
+  }
+  return Array.from({ length: MAX_CHART_TREND_POINTS }, (_, i) =>
+    formatChartTime(
+      lastTimestamp - (MAX_CHART_TREND_POINTS - 1 - i) * intervalSec,
+      timeGranularity
+    )
+  )
 }
 
 /**
@@ -280,28 +303,11 @@ export function processChartData(
     range: modelColorRange,
   }
 
-  // Pad time points if too few (default 7 points)
-  const MAX_TREND_POINTS = MAX_CHART_TREND_POINTS
-  const fillTimePoints = (times: string[]) => {
-    if (times.length >= MAX_TREND_POINTS) return times
-    const lastTime = Math.max(
-      ...data.map((item) => Number(item.created_at) || 0)
-    )
-    let intervalSec = 3600
-    if (timeGranularity === 'week') {
-      intervalSec = 604800
-    } else if (timeGranularity === 'day') {
-      intervalSec = 86400
-    }
-    const padded = Array.from({ length: MAX_TREND_POINTS }, (_, i) =>
-      formatChartTime(
-        lastTime - (MAX_TREND_POINTS - 1 - i) * intervalSec,
-        timeGranularity
-      )
-    )
-    return padded
-  }
-  const chartTimes = fillTimePoints(sortedTimes)
+  const chartTimes = padChartTimes(
+    sortedTimes,
+    Math.max(...data.map((item) => Number(item.created_at) || 0)),
+    timeGranularity
+  )
 
   const totalTimes = [...modelTotalsMap.values()].reduce(
     (sum, x) => sum + (Number(x.count) || 0),
@@ -690,6 +696,270 @@ export function processChartData(
     },
     totalQuotaDisplay: formatQuotaTotal(totalQuotaRaw),
     totalCountDisplay: formatInt(totalTimes),
+  }
+}
+
+/**
+ * Process points-distribution data (hour-bucketed, per model) into bar/area specs.
+ * Usage / rawPoints are integer points; no currency conversion.
+ */
+export function processPointsDistributionData(
+  data: PointsDistributionItem[],
+  timeGranularity: TimeGranularity = 'day',
+  t?: TFunction,
+  chartCornerRadius?: number
+): ProcessedPointsDistributionData {
+  const tt: TFunction = t ?? ((x) => x)
+  const otherLabel = tt('Other')
+  const formatInt = (value: number) =>
+    Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)
+  const formatPoints = (value: number) => `${formatInt(value)} ${tt('points')}`
+  const MAX_TOOLTIP_MODELS = 15
+  const isOtherTooltipKey = (key: string) =>
+    key === 'Other' || key === otherLabel
+
+  const makeTooltipDimensionUpdateContent = (options?: {
+    collapseOverflow?: boolean
+  }) => {
+    const collapseOverflow = options?.collapseOverflow ?? true
+    return (array: TooltipLineItem[]) => {
+      const modelItems = array.filter((item) => !isOtherTooltipKey(item.key))
+      const otherItems = array.filter((item) => isOtherTooltipKey(item.key))
+      modelItems.sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))
+      array = [...modelItems, ...otherItems]
+      let sum = 0
+      for (let i = 0; i < array.length; i++) {
+        const v = Number(array[i].value) || 0
+        if (
+          array[i].datum &&
+          (array[i].datum as Record<string, unknown>)?.TimeSum
+        ) {
+          sum =
+            Number((array[i].datum as Record<string, unknown>)?.TimeSum) || sum
+        }
+        array[i].value = formatPoints(v)
+      }
+      if (collapseOverflow && array.length > MAX_TOOLTIP_MODELS) {
+        const visible = modelItems.slice(0, MAX_TOOLTIP_MODELS)
+        const otherSum = [
+          ...modelItems.slice(MAX_TOOLTIP_MODELS),
+          ...otherItems,
+        ].reduce((sum, item) => {
+          const raw = item.datum
+            ? Number((item.datum as Record<string, unknown>)?.rawPoints) || 0
+            : 0
+          return sum + raw
+        }, 0)
+        array = [
+          ...visible,
+          {
+            key: otherLabel,
+            value: formatPoints(otherSum),
+            hasShape: true,
+            shapeType: 'square',
+            shapeFill: otherTooltipColor,
+            shapeStroke: otherTooltipColor,
+            shapeSize: 8,
+          },
+        ]
+      }
+      array.unshift({ key: tt('Total:'), value: formatPoints(sum) })
+      return array
+    }
+  }
+
+  if (!data || data.length === 0) {
+    return {
+      spec_line: {
+        type: 'bar',
+        data: [{ id: 'barData', values: [] }],
+        xField: 'Time',
+        yField: 'Usage',
+        seriesField: 'Model',
+        stack: true,
+        legends: { visible: true, selectMode: 'single' },
+      },
+      spec_area: {
+        type: 'area',
+        data: [{ id: 'areaData', values: [] }],
+        xField: 'Time',
+        yField: 'Usage',
+        seriesField: 'Model',
+        stack: false,
+        legends: { visible: true, selectMode: 'single' },
+      },
+      totalPointsDisplay: formatInt(0),
+    }
+  }
+
+  const timeModelMap = new Map<string, Map<string, number>>()
+  const modelTotalsMap = new Map<string, number>()
+  const timeTimestamps = new Map<string, number>()
+
+  data.forEach((item) => {
+    const bucket = Number(item.bucket) || 0
+    const timeKey = formatChartTime(bucket, timeGranularity)
+    timeTimestamps.set(
+      timeKey,
+      Math.min(timeTimestamps.get(timeKey) ?? bucket, bucket)
+    )
+    const model = item.model_name || 'Unknown'
+    const points = Number(item.points) || 0
+    let modelMap = timeModelMap.get(timeKey)
+    if (!modelMap) {
+      modelMap = new Map()
+      timeModelMap.set(timeKey, modelMap)
+    }
+    modelMap.set(model, (modelMap.get(model) || 0) + points)
+    modelTotalsMap.set(model, (modelTotalsMap.get(model) || 0) + points)
+  })
+
+  const sortedTimes = [...timeTimestamps]
+    .sort((a, b) => a[1] - b[1])
+    .map(([time]) => time)
+  const sortedModels = [...modelTotalsMap.keys()].sort()
+  const modelColorDomain = [...new Set([...sortedModels, otherLabel])]
+  const modelColorRange = getDashboardChartColors(modelColorDomain.length)
+  const otherColor = modelColorRange[modelColorDomain.indexOf(otherLabel)]
+  const otherTooltipColor =
+    typeof otherColor === 'string' ? otherColor : '#FF8A00'
+  const modelColor = {
+    type: 'ordinal',
+    domain: modelColorDomain,
+    range: modelColorRange,
+  }
+
+  const chartTimes = padChartTimes(
+    sortedTimes,
+    Math.max(...data.map((item) => Number(item.bucket) || 0)),
+    timeGranularity
+  )
+  const totalPoints = [...modelTotalsMap.values()].reduce(
+    (sum, points) => sum + (Number(points) || 0),
+    0
+  )
+
+  const lineValues: Array<{
+    Time: string
+    Model: string
+    rawPoints: number
+    Usage: number
+    TimeSum: number
+  }> = []
+  chartTimes.forEach((time) => {
+    let timeData = sortedModels.map((model) => {
+      const rawPoints = Number(timeModelMap.get(time)?.get(model)) || 0
+      return { Time: time, Model: model, rawPoints, Usage: rawPoints, TimeSum: 0 }
+    })
+    const timeSum = timeData.reduce((sum, item) => sum + item.rawPoints, 0)
+    timeData.sort((a, b) => b.rawPoints - a.rawPoints)
+    timeData = timeData.map((item) => ({ ...item, TimeSum: timeSum }))
+    lineValues.push(...timeData)
+  })
+
+  const MAX_AREA_MODELS = 15
+  const rankedModels = [...modelTotalsMap.entries()]
+    .map(([model, points]) => ({ Model: model, Points: Number(points) || 0 }))
+    .sort((a, b) => b.Points - a.Points)
+  const topAreaModels = new Set(
+    rankedModels.slice(0, MAX_AREA_MODELS).map((m) => m.Model)
+  )
+  const areaValues: typeof lineValues = []
+  chartTimes.forEach((time) => {
+    const buckets = new Map<string, number>()
+    const modelMap = timeModelMap.get(time)
+    let timeSum = 0
+    sortedModels.forEach((model) => {
+      const rawPoints = Number(modelMap?.get(model)) || 0
+      timeSum += rawPoints
+      const key = topAreaModels.has(model) ? model : otherLabel
+      buckets.set(key, (buckets.get(key) || 0) + rawPoints)
+    })
+    for (const [model, rawPoints] of buckets) {
+      areaValues.push({ Time: time, Model: model, rawPoints, Usage: rawPoints, TimeSum: timeSum })
+    }
+  })
+
+  return {
+    spec_line: {
+      type: 'bar',
+      data: [{ id: 'barData', values: lineValues }],
+      xField: 'Time',
+      yField: 'Usage',
+      seriesField: 'Model',
+      stack: true,
+      legends: { visible: true, selectMode: 'single' },
+      color: modelColor,
+      bar: {
+        style:
+          chartCornerRadius == null ? {} : { cornerRadius: chartCornerRadius },
+        state: { hover: { stroke: '#000', lineWidth: 1 } },
+      },
+      tooltip: {
+        mark: {
+          content: [
+            {
+              key: (datum: Record<string, unknown>) => datum?.Model,
+              value: (datum: Record<string, unknown>) =>
+                formatPoints(Number(datum?.rawPoints) || 0),
+            },
+          ],
+        },
+        dimension: {
+          content: [
+            {
+              key: (datum: Record<string, unknown>) => datum?.Model,
+              value: (datum: Record<string, unknown>) =>
+                Number(datum?.rawPoints) || 0,
+            },
+          ],
+          updateContent: makeTooltipDimensionUpdateContent(),
+        },
+      },
+      background: { fill: 'transparent' },
+      animation: true,
+    },
+    spec_area: {
+      type: 'area',
+      data: [{ id: 'areaData', values: areaValues }],
+      xField: 'Time',
+      yField: 'Usage',
+      seriesField: 'Model',
+      stack: false,
+      legends: { visible: true, selectMode: 'single' },
+      color: modelColor,
+      tooltip: {
+        mark: {
+          content: [
+            {
+              key: (datum: Record<string, unknown>) => datum?.Model,
+              value: (datum: Record<string, unknown>) =>
+                formatPoints(Number(datum?.rawPoints) || 0),
+            },
+          ],
+        },
+        dimension: {
+          content: [
+            {
+              key: (datum: Record<string, unknown>) => datum?.Model,
+              value: (datum: Record<string, unknown>) =>
+                Number(datum?.rawPoints) || 0,
+            },
+          ],
+          updateContent: makeTooltipDimensionUpdateContent({
+            collapseOverflow: false,
+          }),
+        },
+      },
+      area: {
+        style: { fillOpacity: 0.08, curveType: 'monotone' },
+      },
+      line: { style: { lineWidth: 2, curveType: 'monotone' } },
+      point: { visible: false },
+      background: { fill: 'transparent' },
+      animation: true,
+    },
+    totalPointsDisplay: formatInt(totalPoints),
   }
 }
 

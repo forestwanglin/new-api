@@ -165,6 +165,43 @@ func GetMonthlySummary(c *gin.Context) {
 	})
 }
 
+// GetPointsDistribution 积分消耗分布（root 看全量），按小时 + 模型聚合。
+func GetPointsDistribution(c *gin.Context) {
+	start, end, ok := parseMonthlyRange(c)
+	if !ok {
+		return
+	}
+	buckets, err := model.GetPointsDistribution(0, start, end)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    buckets,
+	})
+}
+
+// GetPointsDistributionSelf 积分消耗分布（当前用户自己）。
+func GetPointsDistributionSelf(c *gin.Context) {
+	userId := c.GetInt("id")
+	start, end, ok := parseMonthlyRange(c)
+	if !ok {
+		return
+	}
+	buckets, err := model.GetPointsDistribution(userId, start, end)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    buckets,
+	})
+}
+
 // GetMonthlySummarySelf 本月速览（当前用户自己）。
 func GetMonthlySummarySelf(c *gin.Context) {
 	userId := c.GetInt("id")
