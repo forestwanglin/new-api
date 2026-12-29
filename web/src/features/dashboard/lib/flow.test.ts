@@ -36,7 +36,7 @@ const rows: FlowQuotaDataItem[] = [
     channel_id: 101,
     channel_name: 'east',
     model_name: 'gpt-4.1',
-    quota: 100,
+    points: 100,
     token_used: 40,
     count: 2,
   },
@@ -50,7 +50,7 @@ const rows: FlowQuotaDataItem[] = [
     channel_id: 102,
     channel_name: 'west',
     model_name: 'gpt-4.1',
-    quota: 50,
+    points: 50,
     token_used: 20,
     count: 1,
   },
@@ -64,7 +64,7 @@ const rows: FlowQuotaDataItem[] = [
     channel_id: 101,
     channel_name: 'east',
     model_name: 'claude-4-sonnet',
-    quota: 70,
+    points: 70,
     token_used: 30,
     count: 3,
   },
@@ -78,7 +78,7 @@ const topLimitRows: FlowQuotaDataItem[] = [
     channel_id: 201,
     channel_name: 'channel-a',
     model_name: 'model-a',
-    quota: 100,
+    points: 100,
     token_used: 1_000,
     count: 1,
   },
@@ -89,7 +89,7 @@ const topLimitRows: FlowQuotaDataItem[] = [
     channel_id: 202,
     channel_name: 'channel-b',
     model_name: 'model-b',
-    quota: 80,
+    points: 80,
     token_used: 10,
     count: 20,
   },
@@ -100,7 +100,7 @@ const topLimitRows: FlowQuotaDataItem[] = [
     channel_id: 203,
     channel_name: 'channel-c',
     model_name: 'model-c',
-    quota: 10,
+    points: 10,
     token_used: 2_000,
     count: 5,
   },
@@ -108,11 +108,11 @@ const topLimitRows: FlowQuotaDataItem[] = [
 
 describe('dashboard flow data', () => {
   test('builds normal user token-group-model flow', () => {
-    const result = buildDashboardFlowData(rows.slice(0, 2), 'quota', {
+    const result = buildDashboardFlowData(rows.slice(0, 2), 'points', {
       role: 'user',
     })
 
-    expect(result.summary.quota).toBe(150)
+    expect(result.summary.points).toBe(150)
     expect(result.summary.tokens).toBe(60)
     expect(result.summary.requests).toBe(3)
     expect(
@@ -126,8 +126,23 @@ describe('dashboard flow data', () => {
     )
   })
 
+  test('points metric for root without node stage reconnects user to token', () => {
+    const result = buildDashboardFlowData(rows, 'points', {
+      role: 'root',
+      visibleStages: ['user', 'token', 'group', 'model', 'channel'],
+    })
+
+    expect(result.flow.nodes.some((node) => node.kind === 'node')).toBe(false)
+    expect(
+      result.flow.links.map((link) => [link.source, link.target, link.value])
+    ).toContainEqual(['user:1', 'token:11', 150])
+    expect(result.flow.nodes.find((node) => node.id === 'user:1')?.points).toBe(
+      150
+    )
+  })
+
   test('builds admin user-group-model-channel flow', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
     })
 
@@ -167,12 +182,12 @@ describe('dashboard flow data', () => {
   })
 
   test('filters by selected users', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       selectedUsers: ['user:2'],
     })
 
-    expect(result.summary.quota).toBe(70)
+    expect(result.summary.points).toBe(70)
     expect(
       result.flow.links.map((link) => [link.source, link.target, link.value])
     ).toEqual([
@@ -183,12 +198,12 @@ describe('dashboard flow data', () => {
   })
 
   test('filters rows by selected flow nodes', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       selectedNodes: [{ kind: 'model', id: 'model:gpt-4.1' }],
     })
 
-    expect(result.summary.quota).toBe(150)
+    expect(result.summary.points).toBe(150)
     expect(
       result.flow.links.map((link) => [link.source, link.target, link.value])
     ).toEqual([
@@ -200,14 +215,14 @@ describe('dashboard flow data', () => {
   })
 
   test('combines node filters with OR inside a column and AND across columns', () => {
-    const sameColumn = buildDashboardFlowData(rows, 'quota', {
+    const sameColumn = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       selectedNodes: [
         { kind: 'model', id: 'model:gpt-4.1' },
         { kind: 'model', id: 'model:claude-4-sonnet' },
       ],
     })
-    const crossColumn = buildDashboardFlowData(rows, 'quota', {
+    const crossColumn = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       selectedNodes: [
         { kind: 'model', id: 'model:gpt-4.1' },
@@ -215,8 +230,8 @@ describe('dashboard flow data', () => {
       ],
     })
 
-    expect(sameColumn.summary.quota).toBe(220)
-    expect(crossColumn.summary.quota).toBe(100)
+    expect(sameColumn.summary.points).toBe(220)
+    expect(crossColumn.summary.points).toBe(100)
     expect(
       crossColumn.flow.links.map((link) => [
         link.source,
@@ -231,13 +246,13 @@ describe('dashboard flow data', () => {
   })
 
   test('combines user and node filters', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       selectedUsers: ['user:1'],
       selectedNodes: [{ kind: 'channel', id: 'channel:101' }],
     })
 
-    expect(result.summary.quota).toBe(100)
+    expect(result.summary.points).toBe(100)
     expect(
       result.flow.links.map((link) => [link.source, link.target, link.value])
     ).toEqual([
@@ -248,7 +263,7 @@ describe('dashboard flow data', () => {
   })
 
   test('reconnects links when a middle stage is hidden', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       visibleStages: ['user', 'model', 'channel'],
     })
@@ -266,7 +281,7 @@ describe('dashboard flow data', () => {
   })
 
   test('ignores stage filters that would leave fewer than two columns', () => {
-    const result = buildDashboardFlowData(rows.slice(0, 2), 'quota', {
+    const result = buildDashboardFlowData(rows.slice(0, 2), 'points', {
       role: 'user',
       visibleStages: ['model'],
     })
@@ -280,7 +295,7 @@ describe('dashboard flow data', () => {
   })
 
   test('builds user filter options with stable values', () => {
-    const options = buildFlowFilterOptions(rows, 'quota')
+    const options = buildFlowFilterOptions(rows, 'points')
 
     expect(
       options.users.map((user) => [user.value, user.label, user.valueLabel])
@@ -292,7 +307,7 @@ describe('dashboard flow data', () => {
   })
 
   test('builds node filter options without applying top limits', () => {
-    const result = buildDashboardFlowData(topLimitRows, 'quota', {
+    const result = buildDashboardFlowData(topLimitRows, 'points', {
       role: 'admin',
       topNodeLimit: 1,
       overflowMode: 'aggregate',
@@ -315,7 +330,7 @@ describe('dashboard flow data', () => {
   })
 
   test('facets node filter options by selected nodes from other columns', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'root',
       selectedNodes: [{ kind: 'node', id: 'node:node-a' }],
     })
@@ -345,7 +360,7 @@ describe('dashboard flow data', () => {
   })
 
   test('keeps same-column node options available for OR filtering', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       selectedNodes: [{ kind: 'model', id: 'model:gpt-4.1' }],
     })
@@ -369,13 +384,13 @@ describe('dashboard flow data', () => {
   })
 
   test('combines user filters with faceted node filter options', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'root',
       selectedUsers: ['user:1'],
       selectedNodes: [{ kind: 'channel', id: 'channel:101' }],
     })
 
-    expect(result.summary.quota).toBe(100)
+    expect(result.summary.points).toBe(100)
     expect(
       result.filterOptions.nodes
         .filter((option) => option.kind === 'model')
@@ -392,7 +407,7 @@ describe('dashboard flow data', () => {
   })
 
   test('aggregates overflow nodes into per-column Other buckets', () => {
-    const result = buildDashboardFlowData(topLimitRows, 'quota', {
+    const result = buildDashboardFlowData(topLimitRows, 'points', {
       role: 'admin',
       topNodeLimit: 2,
       overflowMode: 'aggregate',
@@ -410,7 +425,7 @@ describe('dashboard flow data', () => {
       .filter((link) => link.source.startsWith('user:'))
       .reduce((sum, link) => sum + link.value, 0)
 
-    expect(result.summary.quota).toBe(190)
+    expect(result.summary.points).toBe(190)
     expect(firstStepTotal).toBe(190)
     expect(otherUser?.label).toBe('Other user')
     expect(otherFirstStepLink?.value).toBe(10)
@@ -425,7 +440,7 @@ describe('dashboard flow data', () => {
   })
 
   test('hides overflow paths when overflow mode is hide', () => {
-    const result = buildDashboardFlowData(topLimitRows, 'quota', {
+    const result = buildDashboardFlowData(topLimitRows, 'points', {
       role: 'admin',
       topNodeLimit: 2,
       overflowMode: 'hide',
@@ -436,7 +451,7 @@ describe('dashboard flow data', () => {
       .filter((link) => link.source.startsWith('user:'))
       .reduce((sum, link) => sum + link.value, 0)
 
-    expect(result.summary.quota).toBe(190)
+    expect(result.summary.points).toBe(190)
     expect(firstStepTotal).toBe(180)
     expect(nodeIds.has('user:3')).toBe(false)
     expect(nodeIds.has('user:__other__')).toBe(false)
@@ -444,7 +459,7 @@ describe('dashboard flow data', () => {
   })
 
   test('ranks top nodes using the selected flow metric', () => {
-    const byQuota = buildDashboardFlowData(topLimitRows, 'quota', {
+    const byQuota = buildDashboardFlowData(topLimitRows, 'points', {
       role: 'admin',
       topNodeLimit: 1,
       overflowMode: 'aggregate',
@@ -468,7 +483,7 @@ describe('dashboard flow data', () => {
   })
 
   test('applies top limits only to visible stages', () => {
-    const result = buildDashboardFlowData(topLimitRows, 'quota', {
+    const result = buildDashboardFlowData(topLimitRows, 'points', {
       role: 'admin',
       visibleStages: ['user', 'model'],
       topNodeLimit: 1,
@@ -491,7 +506,7 @@ describe('dashboard flow data', () => {
   })
 
   test('applies top limits after node filters', () => {
-    const result = buildDashboardFlowData(topLimitRows, 'quota', {
+    const result = buildDashboardFlowData(topLimitRows, 'points', {
       role: 'admin',
       selectedNodes: [{ kind: 'model', id: 'model:model-c' }],
       topNodeLimit: 1,
@@ -499,7 +514,7 @@ describe('dashboard flow data', () => {
     })
     const nodeIds = new Set(result.flow.nodes.map((node) => node.id))
 
-    expect(result.summary.quota).toBe(10)
+    expect(result.summary.points).toBe(10)
     expect(nodeIds.has('model:model-c')).toBe(true)
     expect(nodeIds.has('model:__other__')).toBe(false)
     expect(
@@ -512,20 +527,20 @@ describe('dashboard flow data', () => {
   })
 
   test('ignores selected node filters for hidden stages', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'admin',
       visibleStages: ['user', 'model', 'channel'],
       selectedNodes: [{ kind: 'group', id: 'group:vip' }],
     })
 
-    expect(result.summary.quota).toBe(220)
+    expect(result.summary.points).toBe(220)
     expect(result.flow.nodes.some((node) => node.id === 'group:vip')).toBe(
       false
     )
   })
 
   test('highlights full paths that contain the active user node', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'root',
       activeNode: { kind: 'user', id: 'user:1' },
     })
@@ -577,7 +592,7 @@ describe('dashboard flow data', () => {
   })
 
   test('highlights full paths that traverse the active link', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'root',
       activeLink: { source: 'model:gpt-4.1', target: 'channel:101' },
     })
@@ -625,7 +640,7 @@ describe('dashboard flow data', () => {
         channel_id: 101,
         channel_name: 'east',
         model_name: 'gpt-4.1',
-        quota: 100,
+        points: 100,
         token_used: 40,
         count: 2,
       },
@@ -636,12 +651,12 @@ describe('dashboard flow data', () => {
         channel_id: 101,
         channel_name: 'east',
         model_name: 'gpt-4.1',
-        quota: 50,
+        points: 50,
         token_used: 20,
         count: 1,
       },
     ]
-    const result = buildDashboardFlowData(sharedRows, 'quota', {
+    const result = buildDashboardFlowData(sharedRows, 'points', {
       role: 'admin',
       activeNode: { kind: 'user', id: 'user:1' },
     })
@@ -660,10 +675,10 @@ describe('dashboard flow data', () => {
   })
 
   test('does not emit highlight states without a visible active node', () => {
-    const withoutActive = buildDashboardFlowData(rows, 'quota', {
+    const withoutActive = buildDashboardFlowData(rows, 'points', {
       role: 'root',
     })
-    const hiddenActive = buildDashboardFlowData(rows, 'quota', {
+    const hiddenActive = buildDashboardFlowData(rows, 'points', {
       role: 'root',
       visibleStages: ['node', 'token'],
       activeNode: { kind: 'user', id: 'user:1' },
@@ -691,8 +706,8 @@ describe('dashboard flow data', () => {
     ).toBe(true)
   })
 
-  test('builds Sankey spec with quota token request tooltips', () => {
-    const result = buildDashboardFlowData(rows.slice(0, 1), 'quota', {
+  test('builds Sankey spec with points token request tooltips', () => {
+    const result = buildDashboardFlowData(rows.slice(0, 1), 'points', {
       role: 'root',
     })
     const flowSpec = buildFlowSankeySpec(result.flow, 'Flow')
@@ -731,7 +746,7 @@ describe('dashboard flow data', () => {
             : row.value,
         ])
     ).toEqual([
-      ['Quota', '100'],
+      ['Points', '100'],
       ['Tokens', '40'],
       ['Requests', '2'],
       ['Share', '100.0%'],
@@ -739,7 +754,7 @@ describe('dashboard flow data', () => {
   })
 
   test('draws labels and the active node outline in the theme text color', () => {
-    const result = buildDashboardFlowData(rows.slice(0, 1), 'quota', {
+    const result = buildDashboardFlowData(rows.slice(0, 1), 'points', {
       role: 'root',
       activeNode: { kind: 'user', id: 'user:1' },
     })
@@ -761,7 +776,7 @@ describe('dashboard flow data', () => {
   })
 
   test('maps active flow highlight states into the Sankey spec', () => {
-    const result = buildDashboardFlowData(rows, 'quota', {
+    const result = buildDashboardFlowData(rows, 'points', {
       role: 'root',
       activeNode: { kind: 'user', id: 'user:1' },
     })
