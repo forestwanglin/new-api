@@ -5570,6 +5570,7 @@
     "Quota clamped": "額度已限制",
     "Quota consumed before charging users": "向用戶收費前消耗的配額",
     "Quota Distribution": "消耗分佈",
+    "Points Distribution": "消耗分佈",
     "Quota given to invited users": "授予被邀請用戶的配額",
     "Quota given to invited users ({{formattedQuota}})": "授予被邀請用戶的配額（{{formattedQuota}}）",
     "Quota given to users who invite others": "授予邀請其他用戶的配額",

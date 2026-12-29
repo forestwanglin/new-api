@@ -24,17 +24,19 @@ import { useTranslation } from 'react-i18next'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { useTheme } from '@/context/theme-provider'
+import { getPointsDistribution } from '@/features/dashboard/api'
 import {
   CONSUMPTION_DISTRIBUTION_CHART_OPTIONS,
   DEFAULT_TIME_GRANULARITY,
 } from '@/features/dashboard/constants'
-import { processChartData } from '@/features/dashboard/lib'
+import { getDefaultDays, processPointsDistributionData } from '@/features/dashboard/lib'
 import type {
   ConsumptionDistributionChartType,
-  QuotaDataItem,
+  DashboardFilters,
+  PointsDistributionItem,
 } from '@/features/dashboard/types'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
-import type { TimeGranularity } from '@/lib/time'
+import { computeTimeRange } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 let themeManagerPromise: Promise<
@@ -42,9 +44,8 @@ let themeManagerPromise: Promise<
 > | null = null
 
 interface ConsumptionDistributionChartProps {
-  data: QuotaDataItem[]
-  loading?: boolean
-  timeGranularity?: TimeGranularity
+  filters: DashboardFilters
+  isRoot: boolean
   defaultChartType?: ConsumptionDistributionChartType
 }
 
@@ -70,14 +71,43 @@ export function ConsumptionDistributionChart(
     props.defaultChartType ?? 'bar'
   )
   const [themeReady, setThemeReady] = useState(false)
+  const [data, setData] = useState<PointsDistributionItem[]>([])
+  const [loading, setLoading] = useState(true)
   const themeManagerRef = useRef<
     (typeof import('@visactor/vchart'))['ThemeManager'] | null
   >(null)
-  const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
+  const timeGranularity =
+    props.filters.time_granularity ?? DEFAULT_TIME_GRANULARITY
 
   useEffect(() => {
     if (props.defaultChartType) setChartType(props.defaultChartType)
   }, [props.defaultChartType])
+
+  useEffect(() => {
+    const abortController = new AbortController()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true)
+    const timeRange = computeTimeRange(
+      getDefaultDays(timeGranularity),
+      props.filters.start_timestamp,
+      props.filters.end_timestamp
+    )
+    void getPointsDistribution(timeRange, props.isRoot)
+      .then((res) => {
+        if (abortController.signal.aborted) return
+        setData(res?.data || [])
+      })
+      .catch(() => {
+        if (abortController.signal.aborted) return
+        setData([])
+      })
+      .finally(() => {
+        if (!abortController.signal.aborted) setLoading(false)
+      })
+    return () => {
+      abortController.abort()
+    }
+  }, [props.filters, props.isRoot, timeGranularity])
 
   useEffect(() => {
     const updateTheme = async () => {
@@ -100,21 +130,21 @@ export function ConsumptionDistributionChart(
 
   const chartData = useMemo(
     () =>
-      processChartData(
-        props.loading ? [] : props.data,
+      processPointsDistributionData(
+        loading ? [] : data,
         timeGranularity,
         t,
         chartRadius
       ),
-    [props.data, props.loading, timeGranularity, t, chartRadius]
+    [data, loading, timeGranularity, t, chartRadius]
   )
   const spec = chartType === 'bar' ? chartData.spec_line : chartData.spec_area
   const specType = typeof spec?.type === 'string' ? spec.type : chartType
   const chartKey = [
     chartType,
     specType,
-    props.loading ? 'loading' : 'ready',
-    props.data.length,
+    loading ? 'loading' : 'ready',
+    data.length,
     resolvedTheme,
     customization.preset,
   ].join('-')
@@ -126,9 +156,9 @@ export function ConsumptionDistributionChart(
           <IconBadge tone='success' size='sm'>
             <WalletCards />
           </IconBadge>
-          <div className='text-sm font-semibold'>{t('Quota Distribution')}</div>
+          <div className='text-sm font-semibold'>{t('Points Distribution')}</div>
           <span className='text-muted-foreground text-xs'>
-            {t('Total:')} {chartData.totalQuotaDisplay}
+            {t('Total:')} {chartData.totalPointsDisplay} {t('points')}
           </span>
         </div>
 

@@ -60,7 +60,7 @@ afterEach(() => {
 })
 
 describe('MonthlyOverview', () => {
-  test('renders four cards and uses the root endpoint for root users', async () => {
+  test('renders three cards and uses the root endpoint for root users', async () => {
     const get = vi
       .spyOn(api, 'get')
       .mockImplementation(async (url) => {
@@ -71,7 +71,7 @@ describe('MonthlyOverview', () => {
     render(<MonthlyOverview isRoot />)
 
     expect(await screen.findByText('This Month at a Glance')).toBeVisible()
-    expect(screen.getByText("This Month's Spend")).toBeVisible()
+    expect(screen.queryByText("This Month's Spend")).not.toBeInTheDocument()
     expect(screen.getByText("This Month's Points")).toBeVisible()
     expect(screen.getByText('Most Used Model')).toBeVisible()
     expect(screen.getByText('Most Expensive Key')).toBeVisible()
@@ -147,7 +147,7 @@ describe('MonthlyOverview', () => {
 
     await screen.findByText('This Month at a Glance')
 
-    // All four values render the error placeholder.
-    expect(screen.getAllByText('--')).toHaveLength(4)
+    // All three values render the error placeholder.
+    expect(screen.getAllByText('--')).toHaveLength(3)
   })
 })

@@ -49,6 +49,14 @@ export interface MonthlySummary {
   } | null
 }
 
+// 积分消耗分布（后端按小时 + 模型聚合 point_call_billing，仅已计费调用）。
+// bucket 为小时起始 Unix 秒；points 为该小时该模型的积分合计。
+export interface PointsDistributionItem {
+  model_name: string
+  bucket: number
+  points: number
+}
+
 export interface FlowQuotaDataItem {
   user_id?: number
   username?: string
@@ -260,6 +268,12 @@ export interface ProcessedChartData {
   spec_rank_bar: VChartSpec
   totalQuotaDisplay: string
   totalCountDisplay: string
+}
+
+export interface ProcessedPointsDistributionData {
+  spec_line: VChartSpec
+  spec_area: VChartSpec
+  totalPointsDisplay: string
 }
 
 export interface ProcessedUserChartData {

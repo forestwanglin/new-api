@@ -151,7 +151,7 @@ function LogStatCardsFallback() {
 }
 
 function MonthlyOverviewFallback() {
-  const keys = ['spend', 'points', 'model', 'token']
+  const keys = ['points', 'model', 'token']
   return (
     <div className='general-card overflow-hidden rounded-lg border'>
       <div className='flex items-center gap-2 border-b px-4 py-3 sm:px-5'>
@@ -161,7 +161,7 @@ function MonthlyOverviewFallback() {
           <Skeleton className='h-3 w-48' />
         </div>
       </div>
-      <div className='grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-4'>
+      <div className='grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-3'>
         {keys.map((key) => (
           <div key={key} className='rounded-xl border bg-muted/40 p-4'>
             <div className='flex items-center gap-2'>
@@ -413,13 +413,10 @@ export function Dashboard() {
               <FadeIn delay={0.1}>
                 <Suspense fallback={<ModelChartsFallback />}>
                   <LazyConsumptionDistributionChart
-                    data={modelData}
-                    loading={dataLoading}
+                    filters={modelFilters}
+                    isRoot={isRoot}
                     defaultChartType={
                       chartPreferences.consumptionDistributionChart
-                    }
-                    timeGranularity={
-                      modelFilters.time_granularity || DEFAULT_TIME_GRANULARITY
                     }
                   />
                 </Suspense>

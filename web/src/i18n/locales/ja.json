@@ -5570,6 +5570,7 @@
     "Quota clamped": "クォータ制限適用",
     "Quota consumed before charging users": "ユーザーに請求する前に消費されるクォータ",
     "Quota Distribution": "クォータの分配",
+    "Points Distribution": "ポイントの分配",
     "Quota given to invited users": "招待されたユーザーに付与されるクォータ",
     "Quota given to invited users ({{formattedQuota}})": "招待されたユーザーに付与されるクォータ（{{formattedQuota}}）",
     "Quota given to users who invite others": "他のユーザーを招待したユーザーに付与されるクォータ",

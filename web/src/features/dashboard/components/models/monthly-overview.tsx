@@ -20,7 +20,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslation } from 'react-i18next'
 import {
   Calendar,
-  Coins,
   Cpu,
   Gem,
   KeyRound,
@@ -33,7 +32,7 @@ import { getMonthlySummary } from '@/features/dashboard/api'
 import type { MonthlySummary } from '@/features/dashboard/types'
 import { toIntlLocale } from '@/i18n/languages'
 import dayjs from '@/lib/dayjs'
-import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
+import { formatCompactNumber, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface MonthlyOverviewProps {
@@ -130,21 +129,12 @@ export function MonthlyOverview(props: MonthlyOverviewProps) {
     [locale, range.start_timestamp]
   )
 
-  const quota = summary?.quota ?? 0
   const points = summary?.points ?? 0
   const totalCalls = summary?.total_calls ?? 0
   const topModel = summary?.top_model ?? null
   const topToken = summary?.top_token ?? null
 
   const pointsStat = formatStatValue(points, locale)
-
-  const spendValue = () => (error ? '--' : formatQuota(quota))
-  const spendDescription = () => {
-    if (error) return ''
-    return `${monthLabel} · ${t('{{count}} requests', {
-      count: formatNumber(totalCalls, locale),
-    })}`
-  }
 
   const pointsValue = () => {
     if (error) return '--'
@@ -188,15 +178,6 @@ export function MonthlyOverview(props: MonthlyOverviewProps) {
   }
 
   const cards: CardSpec[] = [
-    {
-      key: 'spend',
-      title: t("This Month's Spend"),
-      icon: Coins,
-      iconTone: 'success',
-      value: spendValue(),
-      valueTitle: error ? undefined : formatQuota(quota),
-      description: spendDescription(),
-    },
     {
       key: 'points',
       title: t("This Month's Points"),
@@ -243,7 +224,7 @@ export function MonthlyOverview(props: MonthlyOverviewProps) {
           </div>
         </div>
       </div>
-      <div className='grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-4'>
+      <div className='grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-3'>
         {cards.map((card) => {
           const Icon = card.icon
           return (

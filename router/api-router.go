@@ -406,6 +406,8 @@ func SetApiRouter(router *gin.Engine) {
 		dataRoute.GET("/flow/self", middleware.UserAuth(), controller.GetUserFlowQuotaDates)
 		dataRoute.GET("/monthly-summary", middleware.RootAuth(), controller.GetMonthlySummary)
 		dataRoute.GET("/monthly-summary/self", middleware.UserAuth(), controller.GetMonthlySummarySelf)
+		dataRoute.GET("/points-distribution", middleware.RootAuth(), controller.GetPointsDistribution)
+		dataRoute.GET("/points-distribution/self", middleware.UserAuth(), controller.GetPointsDistributionSelf)
 
 		logRoute.Use(middleware.CORS(), middleware.CriticalRateLimit())
 		{
